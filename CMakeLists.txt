@@ -49,3 +49,6 @@ else()
         COMMENT "Exécution des tests unitaires BagetScript"
     )
 endif()
+
+target_compile_definitions(bagetscript PRIVATE BGT_LIBS_DIR="${CMAKE_SOURCE_DIR}/libs")
+target_compile_definitions(bagetscript_tests PRIVATE BGT_LIBS_DIR="${CMAKE_SOURCE_DIR}/libs")

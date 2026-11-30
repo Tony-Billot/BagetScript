@@ -32,9 +32,13 @@ class Interpreter
         void execute(std::unique_ptr<FunctionStatement> statement);
         
         void run_file(const std::filesystem::path& file);
+        void set_libs_directory(const std::filesystem::path& directory);
+
 
     private:
         std::unordered_map<std::string, std::unique_ptr<FunctionStatement>> functions;
+        std::filesystem::path libs_directory = default_libs_directory();
+        static std::filesystem::path default_libs_directory();
         Value evaluate(const Expression& expression);
         std::optional<Value> execute_statement(const Statement& statement);
         std::optional<Value> execute_block(const std::vector<std::unique_ptr<Statement>>& statements);

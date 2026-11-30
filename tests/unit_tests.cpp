@@ -4,6 +4,8 @@
 #include "lexer/lexer.hpp"
 #include "parser/parser.hpp"
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <sstream>
@@ -88,6 +90,56 @@ std::string execute_source(const std::string& source)
 
     std::cout.rdbuf(previous);
     return output.str();
+}
+
+std::string execute_project(const std::vector<std::pair<std::string, std::string>>& files, const std::string& entry)
+{
+    namespace fs = std::filesystem;
+    static int counter = 0;
+    fs::path root = fs::temp_directory_path() / ("bagetscript_tests_" + std::to_string(counter++));
+    fs::remove_all(root);
+
+    for (const auto& [path, content] : files)
+    {
+        fs::path file_path = root / fs::u8path(path);
+        fs::create_directories(file_path.parent_path());
+        std::ofstream(file_path, std::ios::binary) << content;
+    }
+
+    Interpreter interpreter;
+    interpreter.set_libs_directory(root / "libs");
+    std::ostringstream output;
+    std::streambuf* previous = std::cout.rdbuf(output.rdbuf());
+
+    try
+    {
+        interpreter.run_file(root / fs::u8path(entry));
+    }
+    catch (...)
+    {
+        std::cout.rdbuf(previous);
+        fs::remove_all(root);
+        throw;
+    }
+
+    std::cout.rdbuf(previous);
+    fs::remove_all(root);
+    return output.str();
+}
+
+void require_project_error(const std::vector<std::pair<std::string, std::string>>& files, const std::string& entry, const std::string& expected_message)
+{
+    try
+    {
+        (void)execute_project(files, entry);
+    }
+    catch (const RuntimeError& error)
+    {
+        require(std::string(error.what()).find(expected_message) != std::string::npos,
+            "erreur attendue contenant \"" + expected_message + "\" mais obtenue \"" + error.what() + "\"");
+        return;
+    }
+    throw std::runtime_error("erreur attendue contenant \"" + expected_message + "\" mais aucune erreur levée");
 }
 
 struct OutputTest
@@ -182,6 +234,63 @@ void run_special_tests()
         {"type incompatible", []()
         {
             require_error("nombre x = \"texte\";", ExpectedError::runtime);
+        }},
+        {"importer : syntaxe invalide", []()
+        {
+            require_error("importer 123;", ExpectedError::syntax);
+            require_error("importer;", ExpectedError::syntax);
+            require_error("importer \"\";", ExpectedError::syntax);
+            require_error("importer outils", ExpectedError::syntax);
+            require_error("si (vrai) { importer outils; }", ExpectedError::syntax);
+        }},
+        {"importer : par nom, par chemin et extension", []()
+        {
+            std::string output = execute_project({
+                {"projet/outils.bgt", "afficher(\"chargement\"); nombre valeur = 42;"},
+                {"projet/main.bgt", "importer outils; importer \"./outils\"; importer \"./outils.bgt\"; afficher(valeur);"}},
+                "projet/main.bgt");
+            require(output == "chargement\n42\n", "sortie obtenue \"" + output + "\"");
+        }},
+        {"importer : sous-dossier, ../ et pile", []()
+        {
+            std::string output = execute_project({
+                {"projet/outils.bgt", "nombre valeur = 21;"},
+                {"projet/geometrie/formes.bgt", "importer \"../outils\"; fonction double(nombre x) { retourner x * 2; }"},
+                {"projet/voisin.bgt", "afficher(\"voisin\");"},
+                {"projet/main.bgt", "importer \"./geometrie/formes\"; importer voisin; afficher(double(valeur));"}},
+                "projet/main.bgt");
+            require(output == "voisin\n42\n", "sortie obtenue \"" + output + "\"");
+        }},
+        {"importer : nom accentue", []()
+        {
+            std::string output = execute_project({
+                {"projet/mathématiques.bgt", "nombre deux = 2;"},
+                {"projet/main.bgt", "importer mathématiques; afficher(deux);"}},
+                "projet/main.bgt");
+            require(output == "2\n", "sortie obtenue \"" + output + "\"");
+        }},
+        {"importer : erreurs", []()
+        {
+            require_project_error({{"projet/a.bgt", "importer b;"}, {"projet/b.bgt", "importer a;"}}, "projet/a.bgt", "import circulaire");
+            require_project_error({{"projet/main.bgt", "importer inexistant;"}}, "projet/main.bgt", "module introuvable");
+        }},
+        {"importer : bibliotheques natives (libs)", []()
+        {
+            std::string output = execute_project({
+                {"libs/base.bgt", "nombre BASE = 10;"},
+                {"libs/maths.bgt", "importer base; fonction dix_fois(nombre x) { retourner x * BASE; }"},
+                {"projet/main.bgt", "importer maths; afficher(dix_fois(3));"}},
+                "projet/main.bgt");
+            require(output == "30\n", "sortie obtenue \"" + output + "\"");
+
+            output = execute_project({
+                {"libs/maths.bgt", "afficher(\"libs\");"},
+                {"projet/maths.bgt", "afficher(\"local\");"},
+                {"projet/main.bgt", "importer maths;"}},
+                "projet/main.bgt");
+            require(output == "local\n", "le fichier local doit etre prioritaire, sortie obtenue \"" + output + "\"");
+
+            require_project_error({{"libs/maths.bgt", ""}, {"projet/main.bgt", "importer \"./maths\";"}}, "projet/main.bgt", "module introuvable");
         }},
     };
 

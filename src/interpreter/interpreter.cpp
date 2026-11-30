@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <cstdlib>
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/unary_expression.hpp"
 #include "ast/statements/if_statement.hpp"
@@ -418,8 +419,18 @@ std::filesystem::path Interpreter::resolve_module(const ImportStatement& stateme
         return fs::weakly_canonical(candidate);
     }
 
+    if (!statement.is_path)
+    {
+        fs::path library = libs_directory / module;
+        if (fs::is_regular_file(library))
+        {
+            return fs::weakly_canonical(library);
+        }
+    }
+
     throw RuntimeError("module introuvable '" + statement.module + "'", statement.line, statement.column);
 }
+
 void Interpreter::execute_import(const ImportStatement& statement)
 {
     std::filesystem::path resolved_path = resolve_module(statement);
@@ -435,4 +446,18 @@ void Interpreter::execute_import(const ImportStatement& statement)
     }
 
     run_file(resolved_path);
+}
+
+std::filesystem::path Interpreter::default_libs_directory()
+{
+    if (const char* from_environment = std::getenv("BAGETSCRIPT_LIBS"))
+    {
+        return std::filesystem::path(from_environment);
+    }
+    return std::filesystem::current_path() / "libs";
+}
+
+void Interpreter::set_libs_directory(const std::filesystem::path& directory)
+{
+    libs_directory = directory;
 }
