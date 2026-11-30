@@ -19,9 +19,15 @@ std::vector<std::unique_ptr<Statement>> Parser::parse()
 
     while (!is_current(TokenType::FIN_DE_FICHIER))
     {
-        program.push_back(parse_statement());
+        if (is_current(TokenType::IMPORTER))
+        {
+            program.push_back(parse_import());
+        }
+        else
+        {
+            program.push_back(parse_statement());
+        }
     }
-
     return program;
 }
 
@@ -101,6 +107,12 @@ std::unique_ptr<Statement> Parser::parse_statement()
     if (is_current(TokenType::RETOURNER))
     {
         return parse_return();
+    }
+
+    if (is_current(TokenType::IMPORTER))
+    {
+        Token token = current_token();
+        throw SyntaxError("instruction 'importer' non autorisée ici", token.line, token.column);
     }
 
     if (is_current(TokenType::IDENTIFIANT))
@@ -432,6 +444,34 @@ std::unique_ptr<ReturnStatement> Parser::parse_return()
 
     auto statement = std::make_unique<ReturnStatement>();
     statement->value = parse_expression();
+    consume(TokenType::POINT_VIRGULE);
+    return statement;
+}
+
+std::unique_ptr<ImportStatement> Parser::parse_import()
+{
+    consume(TokenType::IMPORTER);
+
+    Token module_token = current_token();
+
+    if (!is_current(TokenType::IDENTIFIANT) && !is_current(TokenType::TEXTE))
+    {
+        throw SyntaxError("nom de module ou chemin attendu après 'importer'", module_token.line, module_token.column);
+    }
+
+    if (module_token.valeur.empty())
+    {
+        throw SyntaxError("chemin d'import vide", module_token.line, module_token.column);
+    }
+
+    consume(module_token.type);
+
+    auto statement = std::make_unique<ImportStatement>();
+    statement->module = module_token.valeur;
+    statement->is_path = module_token.type == TokenType::TEXTE;
+    statement->line = module_token.line;
+    statement->column = module_token.column;
+
     consume(TokenType::POINT_VIRGULE);
     return statement;
 }

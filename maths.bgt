@@ -1,0 +1,52 @@
+nombre PI = 3.14159;
+
+fonction carre(nombre x) {
+    retourner x * x;
+}
+
+fonction cube(nombre x) {
+    retourner x * x * x;
+}
+
+fonction absolu(nombre x) {
+    si (x < 0) {
+        retourner -x;
+    }
+    retourner x;
+}
+
+fonction maximum(nombre a, nombre b) {
+    si (a > b) {
+        retourner a;
+    }
+    retourner b;
+}
+
+fonction minimum(nombre a, nombre b) {
+    si (a < b) {
+        retourner a;
+    }
+    retourner b;
+}
+
+fonction puissance(nombre base, nombre exposant) {
+    si (exposant == 0) {
+        retourner 1;
+    }
+    retourner base * puissance(base, exposant - 1);
+}
+
+fonction factorielle(nombre n) {
+    si (n < 2) {
+        retourner 1;
+    }
+    retourner n * factorielle(n - 1);
+}
+
+fonction aire_cercle(nombre rayon) {
+    retourner PI * carre(rayon);
+}
+
+fonction est_entre(nombre x, nombre min, nombre max) {
+    retourner (x > min ou x == min) et (x < max ou x == max);
+}

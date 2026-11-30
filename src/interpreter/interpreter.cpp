@@ -5,13 +5,18 @@
 #include "ast/expressions/boolean_expression.hpp"
 #include "common/exceptions.hpp"
 #include <charconv>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/unary_expression.hpp"
 #include "ast/statements/if_statement.hpp"
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
 #include <algorithm>
+#include <vector>
+#include "parser/parser.hpp"
+#include "lexer/lexer.hpp"
 
 bool is_of_type(const Interpreter::Value& value, TokenType type)
 {
@@ -35,6 +40,12 @@ static bool is_true(const Interpreter::Value& value)
 
 void Interpreter::execute(std::unique_ptr<Statement> statement)
 {
+    if(dynamic_cast<const ImportStatement*>(statement.get()))
+    {
+        execute_import(*static_cast<ImportStatement*>(statement.release()));
+        return;
+    }
+
     if (dynamic_cast<const FunctionStatement*>(statement.get()))
     {
         execute(std::unique_ptr<FunctionStatement>(static_cast<FunctionStatement*>(statement.release())));
@@ -357,4 +368,71 @@ void Interpreter::execute(const PrintStatement& statement)
     {
         throw RuntimeError("type de valeur inconnu pour l'affichage", statement.expression->line, statement.expression->column);
     }
+}
+
+void Interpreter::run_file(const std::filesystem::path& file)
+{
+    std::filesystem::path normalized = std::filesystem::weakly_canonical(file);
+
+    std::ifstream stream(normalized);
+    if (!stream.is_open())
+    {
+        throw RuntimeError("impossible d'ouvrir '" + normalized.string() + "'", 1, 1);
+    }
+    std::string source((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    loaded_files.insert(normalized);
+    files_in_progress.push_back(normalized);
+
+    try
+    {
+        Parser parser(to_tokens(source));
+        for (auto& statement : parser.parse())
+        {
+            execute(std::move(statement));
+        }
+    }
+    catch (...)
+    {
+        files_in_progress.pop_back();
+        throw;
+    }
+
+    files_in_progress.pop_back();
+}
+
+std::filesystem::path Interpreter::resolve_module(const ImportStatement& statement)
+{
+    namespace fs = std::filesystem;
+
+    fs::path base = files_in_progress.empty() ? fs::current_path() : files_in_progress.back().parent_path();
+
+    fs::path module = fs::u8path(statement.module);
+    if (!module.has_extension())
+    {
+        module += ".bgt";
+    }
+
+    fs::path candidate = base / module;
+    if (fs::is_regular_file(candidate))
+    {
+        return fs::weakly_canonical(candidate);
+    }
+
+    throw RuntimeError("module introuvable '" + statement.module + "'", statement.line, statement.column);
+}
+void Interpreter::execute_import(const ImportStatement& statement)
+{
+    std::filesystem::path resolved_path = resolve_module(statement);
+
+    if (std::find(files_in_progress.begin(), files_in_progress.end(), resolved_path) != files_in_progress.end())
+    {
+        throw RuntimeError("import circulaire de '" + statement.module + "'", statement.line, statement.column);
+    }
+
+    if (loaded_files.find(resolved_path) != loaded_files.end())
+    {
+        return;
+    }
+
+    run_file(resolved_path);
 }

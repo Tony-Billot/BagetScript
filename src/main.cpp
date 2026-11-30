@@ -43,7 +43,7 @@ int main(int argc, char* argv[])
         
         try
         {
-            repl.run(file, debug);
+            repl.run(argv[1], debug);
         }
         catch (const BagetScriptError& error)
         {

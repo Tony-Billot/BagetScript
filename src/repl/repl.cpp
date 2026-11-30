@@ -8,6 +8,7 @@
 #include <fstream>
 #include <string>
 #include <iterator>
+#include <filesystem>
 
 void REPL::execute(const std::string& source, Interpreter& interpreter)
 {
@@ -50,16 +51,16 @@ void REPL::run()
 }
 
 
-void REPL::run(std::ifstream& file, bool debug)
+void REPL::run(const std::filesystem::path& file, bool debug)
 {
-    std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (debug)
+        {
+            std::ifstream stream(file);
+            std::string source((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+            print_tokens(to_tokens(source));
+            return;
+        }
 
-    if (debug)
-    {
-        print_tokens(to_tokens(source));
-        return;
+        Interpreter interpreter;
+        interpreter.run_file(file);
     }
-
-    Interpreter interpreter;
-    execute(source, interpreter);
-}

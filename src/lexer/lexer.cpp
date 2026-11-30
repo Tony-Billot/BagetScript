@@ -31,7 +31,8 @@ static const std::map<std::string, TokenType> keywords = {
     {"si", TokenType::SI},
     {"sinon", TokenType::SINON},
     {"fonction", TokenType::FONCTION},
-    {"retourner", TokenType::RETOURNER}
+    {"retourner", TokenType::RETOURNER},
+    {"importer", TokenType::IMPORTER}
 };
 
 std::vector<Token> to_tokens(const std::string& source)

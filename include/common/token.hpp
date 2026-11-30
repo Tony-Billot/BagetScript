@@ -52,6 +52,9 @@ enum class TokenType {
     FONCTION,
     RETOURNER,
 
+    // Mots réservés pour l'importation de fichiers
+    IMPORTER,
+
     // Fin de fichier
     FIN_DE_FICHIER
 };

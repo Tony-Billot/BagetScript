@@ -5,7 +5,7 @@
 #include "ast/statements/if_statement.hpp"
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
-
+#include "ast/statements/import_statement.hpp"
 #include <vector>
 
 class Parser
@@ -20,6 +20,7 @@ class Parser
         bool has_assignment_syntax();
         bool has_function_call_syntax();
 
+        std::unique_ptr<ImportStatement> parse_import();
         std::unique_ptr<Statement> parse_statement();
         Declaration parse_declaration();
         Assignment parse_assignment();

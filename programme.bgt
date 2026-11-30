@@ -1,0 +1,12 @@
+importer maths;
+
+afficher(carre(7));
+afficher(cube(3));
+afficher(absolu(-12));
+afficher(maximum(4, 9));
+afficher(minimum(4, 9));
+afficher(puissance(2, 10));
+afficher(factorielle(5));
+afficher(aire_cercle(2));
+afficher(est_entre(5, 1, 10));
+afficher(est_entre(15, 1, 10));

@@ -6,6 +6,9 @@
 #include "ast/statements/if_statement.hpp"
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
+#include "ast/statements/import_statement.hpp"
+#include <filesystem>
+#include <set>
 
 #include <string>
 #include <unordered_map>
@@ -18,19 +21,24 @@ class Interpreter
 {
     public:
         using Value = std::variant<double, std::string, bool>;
+        std::vector<std::filesystem::path> files_in_progress;
+        std::set<std::filesystem::path> loaded_files;
+        std::unordered_map<std::string, Value> variables;
 
         void execute(std::unique_ptr<Statement> statement);
         void execute(const Declaration& declaration);
         void execute(const PrintStatement& statement);
         void execute(const Assignment& assignment);
         void execute(std::unique_ptr<FunctionStatement> statement);
+        
+        void run_file(const std::filesystem::path& file);
 
     private:
-        std::unordered_map<std::string, Value> variables;
         std::unordered_map<std::string, std::unique_ptr<FunctionStatement>> functions;
-
         Value evaluate(const Expression& expression);
         std::optional<Value> execute_statement(const Statement& statement);
         std::optional<Value> execute_block(const std::vector<std::unique_ptr<Statement>>& statements);
         Value execute_function(const FunctionCallExpression& call);
+        void execute_import(const ImportStatement& statement);
+        std::filesystem::path resolve_module(const ImportStatement& statement);
 };

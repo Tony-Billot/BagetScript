@@ -1,5 +1,6 @@
 #include <fstream>
 #include <string>
+#include <filesystem>
 
 class Interpreter;
 
@@ -7,7 +8,7 @@ class REPL
 {
     public:
         void run();
-        void run(std::ifstream& file, bool debug = false);
+        void run(const std::filesystem::path& file, bool debug = false);
 
     private:
         void execute(const std::string& source, Interpreter& interpreter);
