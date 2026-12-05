@@ -153,6 +153,12 @@ const std::vector<OutputTest> output_tests = {
     {"declaration nombre", "nombre entier = 42; afficher(entier);", "42\n"},
     {"declaration texte", "texte message = \"Bonjour\"; afficher(message);", "Bonjour\n"},
     {"declaration booleen", "booléen actif = vrai; afficher(actif);", "vrai\n"},
+    {"collections imbriquees", "liste valeurs = [1, \"deux\", [3]]; tuple coordonnees = (4, 5); dictionnaire config = {\"nom\": \"Baget\", \"actif\": vrai}; afficher(valeurs); afficher(coordonnees); afficher(config);", "[1, \"deux\", [3]]\n(4, 5)\n{\"nom\": \"Baget\", \"actif\": vrai}\n"},
+    {"collections vides et tuple unitaire", "liste valeurs = []; tuple vide = (); tuple seul = (9,); dictionnaire config = {}; afficher(valeurs); afficher(vide); afficher(seul); afficher(config);", "[]\n()\n(9,)\n{}\n"},
+    {"collection en argument de fonction", "fonction identite(liste contenu) { retourner contenu; } afficher(identite([1, 2]));", "[1, 2]\n"},
+    {"concaténation de listes", "liste gauche = [1, 2]; liste droite = [3]; liste concatenee = gauche + droite; gauche.ajouter(9); afficher(concatenee); afficher(gauche);", "[1, 2, 3]\n[1, 2, 9]\n"},
+    {"méthodes de liste", "liste valeurs = [10, 20, 30]; valeurs.ajouter(40); valeurs.retirer(1); valeurs.modifier(0, 5); afficher(valeurs); afficher(valeurs.taille()); afficher(valeurs.ajouter(50).taille());", "[5, 30, 40]\n3\n4\n"},
+    {"méthodes de dictionnaire et taille de tuple", "dictionnaire profil = {\"nom\": \"Ada\"}; profil.ajouter(\"age\", 36); profil.ajouter(\"nom\", \"Grace\"); profil.modifier(\"age\", 37); profil.retirer(\"nom\"); afficher(profil); afficher(profil.taille()); afficher((1, 2, 3).taille());", "{\"age\": 37}\n1\n3\n"},
     {"affectation", "nombre compteur = 1; compteur = 9; afficher(compteur);", "9\n"},
     {"priorite arithmetique", "afficher(1 + 2 * 3); afficher((1 + 2) * 3); afficher(-5);", "7\n9\n-5\n"},
     {"concatenation", "texte messageConcatene = \"Bon\" + \"jour\"; afficher(messageConcatene);", "Bonjour\n"},
@@ -211,6 +217,18 @@ void run_special_tests()
             require(tokens[2].type == TokenType::VIRGULE, "VIRGULE non reconnue");
             require(tokens[3].type == TokenType::FIN_DE_FICHIER, "fin de fichier absente");
         }},
+        {"lexer : délimiteurs de collections", []()
+        {
+            std::vector<Token> tokens = to_tokens("liste dictionnaire tuple [ ] { : } valeurs.ajouter(1)");
+
+            require(tokens[0].type == TokenType::TYPE_LISTE, "type liste non reconnu");
+            require(tokens[1].type == TokenType::TYPE_DICTIONNAIRE, "type dictionnaire non reconnu");
+            require(tokens[2].type == TokenType::TYPE_TUPLE, "type tuple non reconnu");
+            require(tokens[3].type == TokenType::CROCHET_GAUCHE, "crochet ouvrant non reconnu");
+            require(tokens[4].type == TokenType::CROCHET_DROITE, "crochet fermant non reconnu");
+            require(tokens[6].type == TokenType::DEUX_POINTS, "deux-points non reconnu");
+            require(tokens[9].type == TokenType::POINT, "point d'accès méthode non reconnu");
+        }},
         {"erreur lexicale", []()
         {
             try
@@ -234,6 +252,14 @@ void run_special_tests()
         {"type incompatible", []()
         {
             require_error("nombre x = \"texte\";", ExpectedError::runtime);
+            require_error("liste valeurs = (1, 2);", ExpectedError::runtime);
+            require_error("afficher(-[1]);", ExpectedError::runtime);
+        }},
+        {"erreurs de méthodes de collection", []()
+        {
+            require_error("liste valeurs = []; valeurs.retirer(0);", ExpectedError::runtime);
+            require_error("tuple coordonnees = (1, 2); coordonnees.modifier(0, 3);", ExpectedError::runtime);
+            require_error("dictionnaire profil = {}; profil.modifier(\"absent\", 1);", ExpectedError::runtime);
         }},
         {"importer : syntaxe invalide", []()
         {

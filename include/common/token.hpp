@@ -9,11 +9,18 @@ enum class TokenType {
     TYPE_TEXTE, // Chaine de caractères
     TYPE_BOOLEEN, // Booléens
 
+    TYPE_LISTE, // Listes
+    TYPE_DICTIONNAIRE, // Dictionnaires
+    TYPE_TUPLE, // Tuples
+
     // Données en mémoire
     NOMBRE,
     TEXTE,
     VRAI,
     FAUX,
+    LISTE,
+    DICTIONNAIRE,
+    TUPLE,
 
     // Idenfitiants
     IDENTIFIANT,
@@ -30,8 +37,12 @@ enum class TokenType {
     PARENTHESE_DROITE,
     ACCOLADE_GAUCHE,
     ACCOLADE_DROITE,
+    CROCHET_GAUCHE,
+    CROCHET_DROITE,
+    POINT,
     POINT_VIRGULE,
     VIRGULE,
+    DEUX_POINTS,
 
     // Instructions conditionnelles
     SI,

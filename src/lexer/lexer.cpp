@@ -12,8 +12,12 @@ static const std::map<char, TokenType> symboles = {
     {')', TokenType::PARENTHESE_DROITE},
     {'{', TokenType::ACCOLADE_GAUCHE},
     {'}', TokenType::ACCOLADE_DROITE},
+    {'[', TokenType::CROCHET_GAUCHE},
+    {']', TokenType::CROCHET_DROITE},
+    {'.', TokenType::POINT},
     {';', TokenType::POINT_VIRGULE},
     {',', TokenType::VIRGULE},
+    {':', TokenType::DEUX_POINTS},
     {'<', TokenType::EST_INFERIEUR_A},
     {'>', TokenType::EST_SUPERIEUR_A}
 };
@@ -22,6 +26,9 @@ static const std::map<std::string, TokenType> keywords = {
     {"nombre", TokenType::TYPE_NOMBRE},
     {"texte", TokenType::TYPE_TEXTE},
     {"booléen", TokenType::TYPE_BOOLEEN},
+    {"liste", TokenType::TYPE_LISTE},
+    {"dictionnaire", TokenType::TYPE_DICTIONNAIRE},
+    {"tuple", TokenType::TYPE_TUPLE},
     {"vrai", TokenType::VRAI},
     {"faux", TokenType::FAUX},
     {"non", TokenType::NON},

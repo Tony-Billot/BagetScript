@@ -15,12 +15,34 @@
 #include <variant>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
+
+struct ListRuntimeValue;
+struct TupleRuntimeValue;
+struct DictionnaireRuntimeValue;
+
+using InterpreterValue = std::variant<double, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>>;
+
+struct ListRuntimeValue
+{
+    std::vector<InterpreterValue> elements;
+};
+
+struct TupleRuntimeValue
+{
+    std::vector<InterpreterValue> elements;
+};
+
+struct DictionnaireRuntimeValue
+{
+    std::vector<std::pair<InterpreterValue, InterpreterValue>> entries;
+};
 
 class Interpreter
 {
     public:
-        using Value = std::variant<double, std::string, bool>;
+        using Value = InterpreterValue;
         std::vector<std::filesystem::path> files_in_progress;
         std::set<std::filesystem::path> loaded_files;
         std::unordered_map<std::string, Value> variables;
@@ -40,6 +62,7 @@ class Interpreter
         std::filesystem::path libs_directory = default_libs_directory();
         static std::filesystem::path default_libs_directory();
         Value evaluate(const Expression& expression);
+        Value execute_collection_method(const FunctionCallExpression& call, Value receiver);
         std::optional<Value> execute_statement(const Statement& statement);
         std::optional<Value> execute_block(const std::vector<std::unique_ptr<Statement>>& statements);
         Value execute_function(const FunctionCallExpression& call);

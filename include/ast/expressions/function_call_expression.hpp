@@ -10,4 +10,5 @@ struct FunctionCallExpression : Expression
 {
     std::string name;
     std::vector<std::unique_ptr<Expression>> arguments;
+    std::unique_ptr<Expression> receiver;
 };

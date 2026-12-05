@@ -3,6 +3,9 @@
 #include "ast/expressions/number_expression.hpp"
 #include "ast/expressions/text_expression.hpp"
 #include "ast/expressions/boolean_expression.hpp"
+#include "ast/expressions/dictionnaire_expression.hpp"
+#include "ast/expressions/list_expression.hpp"
+#include "ast/expressions/tuple_expression.hpp"
 #include "common/exceptions.hpp"
 #include <memory>
 #include "ast/expressions/binary_expression.hpp"
@@ -94,7 +97,7 @@ std::unique_ptr<Statement> Parser::parse_statement()
         return std::make_unique<IfStatement>(parse_if_statement());
     }
 
-    if (is_current(TokenType::TYPE_NOMBRE) || is_current(TokenType::TYPE_TEXTE) || is_current(TokenType::TYPE_BOOLEEN))
+    if (is_current(TokenType::TYPE_NOMBRE) || is_current(TokenType::TYPE_TEXTE) || is_current(TokenType::TYPE_BOOLEEN) || is_current(TokenType::TYPE_LISTE) || is_current(TokenType::TYPE_DICTIONNAIRE) || is_current(TokenType::TYPE_TUPLE))
     {
         return std::make_unique<Declaration>(parse_declaration());
     }
@@ -274,6 +277,43 @@ std::unique_ptr<Expression> Parser::parse_multiplication()
 
 std::unique_ptr<Expression> Parser::parse_value()
 {
+    return parse_postfix(parse_primary_value());
+}
+
+std::unique_ptr<Expression> Parser::parse_postfix(std::unique_ptr<Expression> expression)
+{
+    while (is_current(TokenType::POINT))
+    {
+        consume(TokenType::POINT);
+        Token method = consume(TokenType::IDENTIFIANT);
+        consume(TokenType::PARENTHESE_GAUCHE);
+
+        auto call = std::make_unique<FunctionCallExpression>();
+        call->name = method.valeur;
+        call->line = method.line;
+        call->column = method.column;
+        call->receiver = std::move(expression);
+
+        if (!is_current(TokenType::PARENTHESE_DROITE))
+        {
+            while (true)
+            {
+                call->arguments.push_back(parse_expression());
+                if (!is_current(TokenType::VIRGULE))
+                    break;
+                consume(TokenType::VIRGULE);
+            }
+        }
+
+        consume(TokenType::PARENTHESE_DROITE);
+        expression = std::move(call);
+    }
+
+    return expression;
+}
+
+std::unique_ptr<Expression> Parser::parse_primary_value()
+{
     Token token = current_token();
 
     if (is_current(TokenType::NOMBRE))
@@ -335,15 +375,96 @@ std::unique_ptr<Expression> Parser::parse_value()
         return variable;
     }
 
+    if (is_current(TokenType::CROCHET_GAUCHE))
+    {
+        consume(TokenType::CROCHET_GAUCHE);
+        auto list = std::make_unique<ListExpression>();
+        list->line = token.line;
+        list->column = token.column;
+
+        if (!is_current(TokenType::CROCHET_DROITE))
+        {
+            while (true)
+            {
+                list->elements.push_back(parse_expression());
+                if (!is_current(TokenType::VIRGULE))
+                    break;
+
+                consume(TokenType::VIRGULE);
+                if (is_current(TokenType::CROCHET_DROITE))
+                    break;
+            }
+        }
+
+        consume(TokenType::CROCHET_DROITE);
+        return list;
+    }
+
+    if (is_current(TokenType::ACCOLADE_GAUCHE))
+    {
+        consume(TokenType::ACCOLADE_GAUCHE);
+        auto dictionary = std::make_unique<DictionnaireExpression>();
+        dictionary->line = token.line;
+        dictionary->column = token.column;
+
+        if (!is_current(TokenType::ACCOLADE_DROITE))
+        {
+            while (true)
+            {
+                auto key = parse_expression();
+                consume(TokenType::DEUX_POINTS);
+                auto value = parse_expression();
+                dictionary->entries.emplace_back(std::move(key), std::move(value));
+
+                if (!is_current(TokenType::VIRGULE))
+                    break;
+
+                consume(TokenType::VIRGULE);
+                if (is_current(TokenType::ACCOLADE_DROITE))
+                    break;
+            }
+        }
+
+        consume(TokenType::ACCOLADE_DROITE);
+        return dictionary;
+    }
+
     if (is_current(TokenType::PARENTHESE_GAUCHE))
     {
         consume(TokenType::PARENTHESE_GAUCHE);
-        auto inside = parse_expression();
+        if (is_current(TokenType::PARENTHESE_DROITE))
+        {
+            consume(TokenType::PARENTHESE_DROITE);
+            auto tuple = std::make_unique<TupleExpression>();
+            tuple->line = token.line;
+            tuple->column = token.column;
+            return tuple;
+        }
+
+        auto first = parse_expression();
+        if (!is_current(TokenType::VIRGULE))
+        {
+            consume(TokenType::PARENTHESE_DROITE);
+            return first;
+        }
+
+        auto tuple = std::make_unique<TupleExpression>();
+        tuple->line = token.line;
+        tuple->column = token.column;
+        tuple->elements.push_back(std::move(first));
+        while (is_current(TokenType::VIRGULE))
+        {
+            consume(TokenType::VIRGULE);
+            if (is_current(TokenType::PARENTHESE_DROITE))
+                break;
+
+            tuple->elements.push_back(parse_expression());
+        }
         consume(TokenType::PARENTHESE_DROITE);
-        return inside;
+        return tuple;
     }
 
-    throw SyntaxError("nombre, texte, variable ou parenthèse attendu", token.line, token.column);
+    throw SyntaxError("valeur, collection ou parenthèse attendue", token.line, token.column);
 }
 
 
@@ -381,9 +502,12 @@ std::unique_ptr<FunctionStatement> Parser::parse_function()
             Token parameter_type = current_token();
             if (parameter_type.type != TokenType::TYPE_NOMBRE
                 && parameter_type.type != TokenType::TYPE_TEXTE
-                && parameter_type.type != TokenType::TYPE_BOOLEEN)
+                && parameter_type.type != TokenType::TYPE_BOOLEEN
+                && parameter_type.type != TokenType::TYPE_LISTE
+                && parameter_type.type != TokenType::TYPE_DICTIONNAIRE
+                && parameter_type.type != TokenType::TYPE_TUPLE)
             {
-                throw SyntaxError("type de paramètre nombre, texte ou booléen attendu", parameter_type.line, parameter_type.column);
+                throw SyntaxError("type de paramètre nombre, texte, booléen ou collection attendu", parameter_type.line, parameter_type.column);
             }
             consume(parameter_type.type);
 
@@ -433,7 +557,16 @@ std::unique_ptr<FunctionCallExpression> Parser::parse_function_call_expression()
 
 std::unique_ptr<FunctionCallExpression> Parser::parse_function_call()
 {
-    auto call = parse_function_call_expression();
+    auto expression = parse_expression();
+    auto* function_call = dynamic_cast<FunctionCallExpression*>(expression.get());
+    if (!function_call)
+    {
+        Token token = current_token();
+        throw SyntaxError("appel de fonction ou méthode attendu", token.line, token.column);
+    }
+
+    expression.release();
+    std::unique_ptr<FunctionCallExpression> call(function_call);
     consume(TokenType::POINT_VIRGULE);
     return call;
 }
@@ -480,7 +613,8 @@ bool Parser::has_function_call_syntax()
 {
     return position + 1 < static_cast<int>(tokens.size())
         && tokens[position].type == TokenType::IDENTIFIANT
-        && tokens[position + 1].type == TokenType::PARENTHESE_GAUCHE;
+        && (tokens[position + 1].type == TokenType::PARENTHESE_GAUCHE
+            || tokens[position + 1].type == TokenType::POINT);
 }
 
 bool Parser::is_current(TokenType type)

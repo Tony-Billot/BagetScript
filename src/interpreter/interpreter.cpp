@@ -3,12 +3,17 @@
 #include "ast/expressions/number_expression.hpp"
 #include "ast/expressions/text_expression.hpp"
 #include "ast/expressions/boolean_expression.hpp"
+#include "ast/expressions/dictionnaire_expression.hpp"
+#include "ast/expressions/list_expression.hpp"
+#include "ast/expressions/tuple_expression.hpp"
 #include "common/exceptions.hpp"
 #include <charconv>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <cstdlib>
+#include <stdexcept>
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/unary_expression.hpp"
 #include "ast/statements/if_statement.hpp"
@@ -29,6 +34,12 @@ bool is_of_type(const Interpreter::Value& value, TokenType type)
             return std::holds_alternative<std::string>(value);
         case TokenType::TYPE_BOOLEEN:
             return std::holds_alternative<bool>(value);
+        case TokenType::TYPE_LISTE:
+            return std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(value);
+        case TokenType::TYPE_TUPLE:
+            return std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(value);
+        case TokenType::TYPE_DICTIONNAIRE:
+            return std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(value);
         default:
             return false;
     }
@@ -37,6 +48,53 @@ bool is_of_type(const Interpreter::Value& value, TokenType type)
 static bool is_true(const Interpreter::Value& value)
 {
     return std::holds_alternative<bool>(value) && std::get<bool>(value);
+}
+
+static bool is_valid_dictionary_key(const Interpreter::Value& value)
+{
+    if (std::holds_alternative<double>(value) || std::holds_alternative<std::string>(value) || std::holds_alternative<bool>(value))
+    {
+        return true;
+    }
+
+    if (!std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(value))
+        return false;
+
+    const auto& tuple = std::get<std::shared_ptr<TupleRuntimeValue>>(value);
+    if (!tuple) {
+        return false;
+    }
+
+    return std::all_of(tuple->elements.begin(), tuple->elements.end(), is_valid_dictionary_key);
+}
+
+static bool dictionary_keys_equal(const Interpreter::Value& left, const Interpreter::Value& right)
+{
+    if (left.index() != right.index())
+        return false;
+
+    if (std::holds_alternative<double>(left))
+        return std::get<double>(left) == std::get<double>(right);
+    if (std::holds_alternative<std::string>(left))
+        return std::get<std::string>(left) == std::get<std::string>(right);
+    if (std::holds_alternative<bool>(left))
+        return std::get<bool>(left) == std::get<bool>(right);
+    if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(left))
+    {
+        const auto& left_tuple = std::get<std::shared_ptr<TupleRuntimeValue>>(left);
+        const auto& right_tuple = std::get<std::shared_ptr<TupleRuntimeValue>>(right);
+        if (!left_tuple || !right_tuple)
+            return left_tuple == right_tuple;
+        if (left_tuple->elements.size() != right_tuple->elements.size())
+            return false;
+        for (size_t index = 0; index < left_tuple->elements.size(); ++index)
+        {
+            if (!dictionary_keys_equal(left_tuple->elements[index], right_tuple->elements[index]))
+                return false;
+        }
+        return true;
+    }
+    return false;
 }
 
 void Interpreter::execute(std::unique_ptr<Statement> statement)
@@ -79,6 +137,52 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
         return boolean->value;
     }
 
+    if (const ListExpression* list = dynamic_cast<const ListExpression*>(&expression))
+    {
+        auto value = std::make_shared<ListRuntimeValue>();
+        value->elements.reserve(list->elements.size());
+        for (const auto& element : list->elements)
+        {
+            value->elements.push_back(evaluate(*element));
+        }
+        return value;
+    }
+
+    if (const TupleExpression* tuple = dynamic_cast<const TupleExpression*>(&expression))
+    {
+        auto value = std::make_shared<TupleRuntimeValue>();
+        value->elements.reserve(tuple->elements.size());
+        for (const auto& element : tuple->elements)
+        {
+            value->elements.push_back(evaluate(*element));
+        }
+        return value;
+    }
+
+    if (const DictionnaireExpression* dictionary = dynamic_cast<const DictionnaireExpression*>(&expression))
+    {
+        auto value = std::make_shared<DictionnaireRuntimeValue>();
+        value->entries.reserve(dictionary->entries.size());
+        for (const auto& entry : dictionary->entries)
+        {
+            Value key = evaluate(*entry.first);
+            if (!is_valid_dictionary_key(key))
+            {
+                throw RuntimeError("clé de dictionnaire non autorisée", entry.first->line, entry.first->column);
+            }
+            Value item = evaluate(*entry.second);
+            auto existing_entry = std::find_if(
+                value->entries.begin(),
+                value->entries.end(),
+                [&](const auto& existing) { return dictionary_keys_equal(existing.first, key); });
+            if (existing_entry == value->entries.end())
+                value->entries.emplace_back(std::move(key), std::move(item));
+            else
+                existing_entry->second = std::move(item);
+        }
+        return value;
+    }
+
     if (const UnaryExpression* unary = dynamic_cast<const UnaryExpression*>(&expression))
     {
         Value value = evaluate(*unary->value);
@@ -86,13 +190,17 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
         if (unary->operation == TokenType::MOINS)
         {
             // Reverse the string : to change if not smart
-            if (!std::holds_alternative<double>(value))
+            if (std::holds_alternative<std::string>(value))
             {
                 std::string text = std::get<std::string>(value);
                 std::reverse(text.begin(), text.end());
                 return text;
             }
-            return -std::get<double>(value);
+            if (std::holds_alternative<double>(value))
+            {
+                return -std::get<double>(value);
+            }
+            throw RuntimeError("l'opérateur '-' attend un nombre ou un texte", unary->line, unary->column);
         }
 
         if (unary->operation == TokenType::NON)
@@ -119,6 +227,11 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
 
     if (const FunctionCallExpression* call = dynamic_cast<const FunctionCallExpression*>(&expression))
     {
+        if (call->receiver)
+        {
+            Value receiver = evaluate(*call->receiver);
+            return execute_collection_method(*call, std::move(receiver));
+        }
         return execute_function(*call);
     }
 
@@ -197,6 +310,24 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
             throw RuntimeError("opérateur inconnu pour les booléens", binary->line, binary->column);
         }
 
+        if (binary->operation == TokenType::PLUS
+            && std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(left_value)
+            && std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(right_value))
+        {
+            const auto& left_list = std::get<std::shared_ptr<ListRuntimeValue>>(left_value);
+            const auto& right_list = std::get<std::shared_ptr<ListRuntimeValue>>(right_value);
+            if (!left_list || !right_list)
+            {
+                throw RuntimeError("liste invalide pour la concaténation", binary->line, binary->column);
+            }
+
+            auto result = std::make_shared<ListRuntimeValue>();
+            result->elements.reserve(left_list->elements.size() + right_list->elements.size());
+            result->elements.insert(result->elements.end(), left_list->elements.begin(), left_list->elements.end());
+            result->elements.insert(result->elements.end(), right_list->elements.begin(), right_list->elements.end());
+            return result;
+        }
+
         throw RuntimeError("opérandes incompatibles pour l'opération binaire", binary->line, binary->column);
     }
 
@@ -205,11 +336,226 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
     throw RuntimeError("expression inconnue", expression.line, expression.column);
 }
 
+Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpression& call, Value receiver)
+{
+    auto require_argument_count = [&](size_t expected)
+    {
+        if (call.arguments.size() != expected)
+        {
+            throw RuntimeError(
+                "nombre d'arguments incorrect pour la méthode '" + call.name + "'",
+                call.line,
+                call.column);
+        }
+    };
+
+    if (call.name == "taille")
+    {
+        require_argument_count(0);
+        if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(receiver))
+        {
+            const auto& list = std::get<std::shared_ptr<ListRuntimeValue>>(receiver);
+            if (!list)
+                throw RuntimeError("liste invalide", call.line, call.column);
+            return static_cast<double>(list->elements.size());
+        }
+        if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(receiver))
+        {
+            const auto& tuple = std::get<std::shared_ptr<TupleRuntimeValue>>(receiver);
+            if (!tuple)
+                throw RuntimeError("tuple invalide", call.line, call.column);
+            return static_cast<double>(tuple->elements.size());
+        }
+        if (std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(receiver))
+        {
+            const auto& dictionary = std::get<std::shared_ptr<DictionnaireRuntimeValue>>(receiver);
+            if (!dictionary)
+                throw RuntimeError("dictionnaire invalide", call.line, call.column);
+            return static_cast<double>(dictionary->entries.size());
+        }
+        throw RuntimeError("méthode 'taille' réservée aux collections", call.line, call.column);
+    }
+
+    if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(receiver))
+    {
+        const auto& list = std::get<std::shared_ptr<ListRuntimeValue>>(receiver);
+        if (!list)
+            throw RuntimeError("liste invalide", call.line, call.column);
+
+        if (call.name == "ajouter")
+        {
+            require_argument_count(1);
+            list->elements.push_back(evaluate(*call.arguments[0]));
+            return list;
+        }
+
+        if (call.name == "retirer" || call.name == "modifier")
+        {
+            require_argument_count(call.name == "retirer" ? 1 : 2);
+            Value index_value = evaluate(*call.arguments[0]);
+            if (!std::holds_alternative<double>(index_value))
+            {
+                throw RuntimeError("l'indice doit être un nombre entier", call.line, call.column);
+            }
+
+            double numeric_index = std::get<double>(index_value);
+            if (!std::isfinite(numeric_index)
+                || std::floor(numeric_index) != numeric_index
+                || numeric_index < 0
+                || numeric_index >= static_cast<double>(list->elements.size()))
+            {
+                throw RuntimeError("indice de liste hors limites", call.line, call.column);
+            }
+
+            size_t index = static_cast<size_t>(numeric_index);
+            if (call.name == "retirer")
+            {
+                list->elements.erase(list->elements.begin() + index);
+                return list;
+            }
+
+            list->elements[index] = evaluate(*call.arguments[1]);
+            return list;
+        }
+
+        throw RuntimeError("méthode de liste inconnue '" + call.name + "'", call.line, call.column);
+    }
+
+    if (std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(receiver))
+    {
+        const auto& dictionary = std::get<std::shared_ptr<DictionnaireRuntimeValue>>(receiver);
+        if (!dictionary)
+            throw RuntimeError("dictionnaire invalide", call.line, call.column);
+
+        auto find_entry = [&](const Value& key)
+        {
+            return std::find_if(
+                dictionary->entries.begin(),
+                dictionary->entries.end(),
+                [&](const auto& entry) { return dictionary_keys_equal(entry.first, key); });
+        };
+
+        if (call.name == "ajouter" || call.name == "modifier")
+        {
+            require_argument_count(2);
+            Value key = evaluate(*call.arguments[0]);
+            if (!is_valid_dictionary_key(key))
+            {
+                throw RuntimeError("clé de dictionnaire non autorisée", call.arguments[0]->line, call.arguments[0]->column);
+            }
+            Value value = evaluate(*call.arguments[1]);
+            auto entry = find_entry(key);
+
+            if (call.name == "modifier" && entry == dictionary->entries.end())
+            {
+                throw RuntimeError("clé de dictionnaire introuvable", call.arguments[0]->line, call.arguments[0]->column);
+            }
+            if (entry == dictionary->entries.end())
+                dictionary->entries.emplace_back(std::move(key), std::move(value));
+            else
+                entry->second = std::move(value);
+            return dictionary;
+        }
+
+        if (call.name == "retirer")
+        {
+            require_argument_count(1);
+            Value key = evaluate(*call.arguments[0]);
+            if (!is_valid_dictionary_key(key))
+            {
+                throw RuntimeError("clé de dictionnaire non autorisée", call.arguments[0]->line, call.arguments[0]->column);
+            }
+            auto entry = find_entry(key);
+            if (entry == dictionary->entries.end())
+            {
+                throw RuntimeError("clé de dictionnaire introuvable", call.arguments[0]->line, call.arguments[0]->column);
+            }
+            dictionary->entries.erase(entry);
+            return dictionary;
+        }
+
+        throw RuntimeError("méthode de dictionnaire inconnue '" + call.name + "'", call.line, call.column);
+    }
+
+    if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(receiver))
+    {
+        if (!std::get<std::shared_ptr<TupleRuntimeValue>>(receiver))
+            throw RuntimeError("tuple invalide", call.line, call.column);
+        throw RuntimeError("les tuples sont immuables et ne prennent en charge que 'taille'", call.line, call.column);
+    }
+
+    throw RuntimeError("méthode réservée aux collections", call.line, call.column);
+}
+
 static std::string format_number(double value)
 {
     char buffer[400];
     auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed);
     return std::string(buffer, result.ptr);
+}
+
+static std::string format_value(const Interpreter::Value& value)
+{
+    if (std::holds_alternative<double>(value))
+    {
+        return format_number(std::get<double>(value));
+    }
+    if (std::holds_alternative<std::string>(value))
+    {
+        std::string formatted = "\"";
+        for (char character : std::get<std::string>(value))
+        {
+            if (character == '\\' || character == '"')
+                formatted += '\\';
+            formatted += character;
+        }
+        return formatted + '"';
+    }
+    if (std::holds_alternative<bool>(value))
+    {
+        return std::get<bool>(value) ? "vrai" : "faux";
+    }
+    if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(value))
+    {
+        const auto& elements = std::get<std::shared_ptr<ListRuntimeValue>>(value)->elements;
+        std::string formatted = "[";
+        for (size_t index = 0; index < elements.size(); ++index)
+        {
+            if (index > 0)
+                formatted += ", ";
+            formatted += format_value(elements[index]);
+        }
+        return formatted + "]";
+    }
+    if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(value))
+    {
+        const auto& elements = std::get<std::shared_ptr<TupleRuntimeValue>>(value)->elements;
+        std::string formatted = "(";
+        for (size_t index = 0; index < elements.size(); ++index)
+        {
+            if (index > 0)
+                formatted += ", ";
+            formatted += format_value(elements[index]);
+        }
+        if (elements.size() == 1)
+            formatted += ',';
+        return formatted + ")";
+    }
+    if (std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(value))
+    {
+        const auto& entries = std::get<std::shared_ptr<DictionnaireRuntimeValue>>(value)->entries;
+        std::string formatted = "{";
+        for (size_t index = 0; index < entries.size(); ++index)
+        {
+            if (index > 0)
+                formatted += ", ";
+            formatted += format_value(entries[index].first);
+            formatted += ": ";
+            formatted += format_value(entries[index].second);
+        }
+        return formatted + "}";
+    }
+    throw std::logic_error("type de valeur inconnu pour l'affichage");
 }
 
 void Interpreter::execute(const Declaration& declaration)
@@ -278,7 +624,7 @@ std::optional<Interpreter::Value> Interpreter::execute_statement(const Statement
     }
     if (const auto* call = dynamic_cast<const FunctionCallStatement*>(&statement))
     {
-        (void)execute_function(*call->call);
+        (void)evaluate(*call->call);
         return std::nullopt;
     }
     throw RuntimeError("instruction inconnue", 1, 1);
@@ -364,10 +710,9 @@ void Interpreter::execute(const PrintStatement& statement)
     {
         std::cout << (std::get<bool>(value) ? "vrai" : "faux") << '\n';
     }
-
     else
     {
-        throw RuntimeError("type de valeur inconnu pour l'affichage", statement.expression->line, statement.expression->column);
+        std::cout << format_value(value) << '\n';
     }
 }
 

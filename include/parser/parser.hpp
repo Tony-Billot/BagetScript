@@ -39,6 +39,8 @@ class Parser
         std::unique_ptr<Expression> parse_multiplication();
         std::unique_ptr<Expression> parse_unary();
         std::unique_ptr<Expression> parse_value();
+        std::unique_ptr<Expression> parse_primary_value();
+        std::unique_ptr<Expression> parse_postfix(std::unique_ptr<Expression> expression);
         std::unique_ptr<FunctionCallExpression> parse_function_call_expression();
         std::unique_ptr<Expression> operate(std::unique_ptr<Expression> left, Token operator_token, std::unique_ptr<Expression> right);
         
