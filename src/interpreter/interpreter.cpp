@@ -571,13 +571,18 @@ void Interpreter::execute(const Declaration& declaration)
 
 void Interpreter::execute(const Assignment& assignment)
 {
+    if (variables.find(assignment.name) == variables.end())
+    {
+        throw RuntimeError("variable inconnue '" + assignment.name + "'", assignment.value->line, assignment.value->column);
+    }
+
+    Value value = evaluate(*assignment.value);
     auto variable = variables.find(assignment.name);
     if (variable == variables.end())
     {
         throw RuntimeError("variable inconnue '" + assignment.name + "'", assignment.value->line, assignment.value->column);
     }
 
-    Value value = evaluate(*assignment.value);
     if (variable->second.index() != value.index())
     {
         throw RuntimeError("type de valeur incompatible pour la variable '" + assignment.name + "'", assignment.value->line, assignment.value->column);

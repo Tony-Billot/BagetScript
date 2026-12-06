@@ -1,4 +1,4 @@
-nombre PI = 3.14159;
+nombre PI = 3.141592653589793;
 
 fonction carre(nombre x) {
     retourner x * x;
@@ -49,4 +49,104 @@ fonction aire_cercle(nombre rayon) {
 
 fonction est_entre(nombre x, nombre min, nombre max) {
     retourner (x > min ou x == min) et (x < max ou x == max);
+}
+
+fonction modulo(nombre a, nombre b) {
+    si (b == 0) {
+        retourner a;
+    }
+    si (b < 0) {
+        b = -b;
+    }
+    tant que (a > b ou a == b) {
+        a = a - b;
+    }
+    tant que (a < 0) {
+        a = a + b;
+    }
+    retourner a;
+}
+
+fonction degres_vers_radians(nombre angle) {
+    retourner angle * PI / 180;
+}
+
+fonction reduire_angle(nombre angle) {
+    angle = modulo(angle, 360);
+
+    si (angle > 180) {
+        angle = angle - 360;
+    }
+
+    si (angle < -180) {
+        angle = angle + 360;
+    }
+
+    retourner angle;
+}
+
+fonction sin(nombre x) {
+    x = reduire_angle(x);
+    si (x == 0 ou x == 180) {
+        retourner 0;
+    }
+    si (x == 90) {
+        retourner 1;
+    }
+    si (x == -90) {
+        retourner -1;
+    }
+    x = degres_vers_radians(x);
+
+    nombre resultat = 0;
+    nombre terme = x;
+    nombre signe = 1;
+
+    pour (i allant de 0 à 1000) {
+        resultat = resultat + signe * terme;
+        terme = terme * x * x / ((2 * i + 2) * (2 * i + 3));
+        signe = -signe;
+    }
+
+    retourner resultat;
+}
+
+fonction cos(nombre x) {
+    x = reduire_angle(x);
+    si (x == 0) {
+        retourner 1;
+    }
+    si (x == 180) {
+        retourner -1;
+    }
+    si (x == 90 ou x == -90) {
+        retourner 0;
+    }
+    x = degres_vers_radians(x);
+
+    nombre resultat = 1;
+    nombre terme = 1;
+    nombre signe = -1;
+
+    pour (i allant de 1 à 1000) {
+        terme = terme * x * x / ((2 * i - 1) * (2 * i));
+        resultat = resultat + signe * terme;
+        signe = -signe;
+    }
+
+    retourner resultat;
+}
+
+fonction tan(nombre x) {
+    x = reduire_angle(x);
+    si (x == 0 ou x == 180) {
+        retourner 0;
+    }
+    si (x == 45 ou x == -135) {
+        retourner 1;
+    }
+    si (x == -45 ou x == 135) {
+        retourner -1;
+    }
+    retourner sin(x) / cos(x);
 }

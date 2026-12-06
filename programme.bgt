@@ -1,17 +1,13 @@
-pour (i allant de 0 à 4) {
-    afficher(i);
+importer maths;
+
+liste angles = [0, 30, 45, 60, 90, 120, 135, 150, 180, 270, 360];
+pour (angle dans angles) {
+    afficher(angle);
+    afficher(sin(angle));
+    afficher(cos(angle));
+    si (angle == 90 ou angle == 270) {
+        afficher("tan indefini");
+    } sinon {
+        afficher(tan(angle));
+    }
 }
-
-nombre compteur = 0;
-tant que (compteur < 2) {
-    afficher(compteur);
-    compteur = compteur + 1;
-}
-
-liste nombres = [10, 20];
-tuple coordonnees = (30, 40);
-dictionnaire profil = {"nom": "Ada"};
-
-pour (n dans nombres) { afficher(n); }
-pour (coord dans coordonnees) { afficher(coord); }
-pour (cle, valeur dans profil) { afficher(cle); afficher(valeur); }
