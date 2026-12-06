@@ -13,7 +13,7 @@ BagetScript aims to make code more readable for French speakers by using natural
 
 - `si` instead of `if`
 - `sinon` instead of `else`
-- `tantque` instead of `while`
+- `tant que` instead of `while`
 - `afficher` instead of `print`
 - `nombre`, `texte`, `booléen` for types
 
