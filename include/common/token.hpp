@@ -47,6 +47,13 @@ enum class TokenType {
     // Instructions conditionnelles
     SI,
     SINON,
+    POUR,
+    ALLANT,
+    DE,
+    A,
+    DANS,
+    TANT,
+    QUE,
 
     // Instructions d'affichage
     AFFICHER,

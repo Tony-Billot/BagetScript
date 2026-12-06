@@ -1,1 +1,17 @@
-tuple a = (1, 2)
+pour (i allant de 0 à 4) {
+    afficher(i);
+}
+
+nombre compteur = 0;
+tant que (compteur < 2) {
+    afficher(compteur);
+    compteur = compteur + 1;
+}
+
+liste nombres = [10, 20];
+tuple coordonnees = (30, 40);
+dictionnaire profil = {"nom": "Ada"};
+
+pour (n dans nombres) { afficher(n); }
+pour (coord dans coordonnees) { afficher(coord); }
+pour (cle, valeur dans profil) { afficher(cle); afficher(valeur); }

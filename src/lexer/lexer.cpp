@@ -37,6 +37,13 @@ static const std::map<std::string, TokenType> keywords = {
     {"afficher", TokenType::AFFICHER},
     {"si", TokenType::SI},
     {"sinon", TokenType::SINON},
+    {"pour", TokenType::POUR},
+    {"allant", TokenType::ALLANT},
+    {"de", TokenType::DE},
+    {"à", TokenType::A},
+    {"dans", TokenType::DANS},
+    {"tant", TokenType::TANT},
+    {"que", TokenType::QUE},
     {"fonction", TokenType::FONCTION},
     {"retourner", TokenType::RETOURNER},
     {"importer", TokenType::IMPORTER}

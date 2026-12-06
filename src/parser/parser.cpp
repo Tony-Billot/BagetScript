@@ -97,6 +97,12 @@ std::unique_ptr<Statement> Parser::parse_statement()
         return std::make_unique<IfStatement>(parse_if_statement());
     }
 
+    if (is_current(TokenType::POUR))
+        return parse_for_statement();
+
+    if (is_current(TokenType::TANT))
+        return parse_while_statement();
+
     if (is_current(TokenType::TYPE_NOMBRE) || is_current(TokenType::TYPE_TEXTE) || is_current(TokenType::TYPE_BOOLEEN) || is_current(TokenType::TYPE_LISTE) || is_current(TokenType::TYPE_DICTIONNAIRE) || is_current(TokenType::TYPE_TUPLE))
     {
         return std::make_unique<Declaration>(parse_declaration());
@@ -186,6 +192,55 @@ IfStatement Parser::parse_if_statement()
         }
     }
 
+    return statement;
+}
+
+std::unique_ptr<ForStatement> Parser::parse_for_statement()
+{
+    Token token = consume(TokenType::POUR);
+    consume(TokenType::PARENTHESE_GAUCHE);
+    Token variable = consume(TokenType::IDENTIFIANT);
+    auto statement = std::make_unique<ForStatement>();
+    statement->line = token.line;
+    statement->column = token.column;
+    statement->variable = variable.valeur;
+
+    if (is_current(TokenType::ALLANT))
+    {
+        statement->is_range = true;
+        consume(TokenType::ALLANT);
+        consume(TokenType::DE);
+        statement->start = parse_expression();
+        consume(TokenType::A);
+        statement->end = parse_expression();
+    }
+    else
+    {
+        if (is_current(TokenType::VIRGULE))
+        {
+            consume(TokenType::VIRGULE);
+            statement->second_variable = consume(TokenType::IDENTIFIANT).valeur;
+        }
+        consume(TokenType::DANS);
+        statement->iterable = parse_expression();
+    }
+
+    consume(TokenType::PARENTHESE_DROITE);
+    statement->statements = parse_block();
+    return statement;
+}
+
+std::unique_ptr<WhileStatement> Parser::parse_while_statement()
+{
+    Token token = consume(TokenType::TANT);
+    consume(TokenType::QUE);
+    consume(TokenType::PARENTHESE_GAUCHE);
+    auto statement = std::make_unique<WhileStatement>();
+    statement->line = token.line;
+    statement->column = token.column;
+    statement->condition = parse_expression();
+    consume(TokenType::PARENTHESE_DROITE);
+    statement->statements = parse_block();
     return statement;
 }
 

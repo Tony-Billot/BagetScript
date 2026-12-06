@@ -45,6 +45,13 @@ std::string token_type_to_string(TokenType type)
         case TokenType::RETOURNER: return "'retourner'";
         case TokenType::SI: return "'si'";
         case TokenType::SINON: return "'sinon'";
+        case TokenType::POUR: return "'pour'";
+        case TokenType::ALLANT: return "'allant'";
+        case TokenType::DE: return "'de'";
+        case TokenType::A: return "'à'";
+        case TokenType::DANS: return "'dans'";
+        case TokenType::TANT: return "'tant'";
+        case TokenType::QUE: return "'que'";
         case TokenType::IMPORTER: return "'importer'";
         case TokenType::FIN_DE_FICHIER: return "fin du fichier";
     }

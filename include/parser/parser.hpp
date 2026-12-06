@@ -3,6 +3,7 @@
 #include "ast/statements/print_statement.hpp"
 #include "ast/statements/assignment.hpp"
 #include "ast/statements/if_statement.hpp"
+#include "ast/statements/loop_statement.hpp"
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
 #include "ast/statements/import_statement.hpp"
@@ -26,6 +27,8 @@ class Parser
         Assignment parse_assignment();
         PrintStatement parse_print_statement();
         IfStatement parse_if_statement();
+        std::unique_ptr<ForStatement> parse_for_statement();
+        std::unique_ptr<WhileStatement> parse_while_statement();
         std::unique_ptr<FunctionStatement> parse_function();
         std::unique_ptr<FunctionCallExpression> parse_function_call();
         std::unique_ptr<ReturnStatement> parse_return();

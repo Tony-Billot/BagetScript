@@ -618,6 +618,77 @@ std::optional<Interpreter::Value> Interpreter::execute_statement(const Statement
         }
         return execute_block(conditional->else_statements);
     }
+    if (const auto* loop = dynamic_cast<const WhileStatement*>(&statement))
+    {
+        while (is_true(evaluate(*loop->condition)))
+        {
+            if (auto returned = execute_block(loop->statements))
+                return returned;
+        }
+        return std::nullopt;
+    }
+    if (const auto* loop = dynamic_cast<const ForStatement*>(&statement))
+    {
+        if (loop->is_range)
+        {
+            Value start_value = evaluate(*loop->start);
+            Value end_value = evaluate(*loop->end);
+            if (!std::holds_alternative<double>(start_value) || !std::holds_alternative<double>(end_value))
+                throw RuntimeError("les bornes de 'allant de' doivent être des nombres entiers", loop->line, loop->column);
+            double start = std::get<double>(start_value);
+            double end = std::get<double>(end_value);
+            if (!std::isfinite(start) || !std::isfinite(end) || std::floor(start) != start || std::floor(end) != end)
+                throw RuntimeError("les bornes de 'allant de' doivent être des nombres entiers", loop->line, loop->column);
+            for (double value = start; value < end; value += 1.0)
+            {
+                if (value + 1.0 == value)
+                    throw RuntimeError("plage trop grande pour être parcourue", loop->line, loop->column);
+                variables[loop->variable] = value;
+                if (auto returned = execute_block(loop->statements))
+                    return returned;
+            }
+        }
+        else
+        {
+            Value iterable = evaluate(*loop->iterable);
+            std::vector<Value> values;
+            std::vector<std::pair<Value, Value>> entries;
+            bool is_dictionary = std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(iterable);
+            if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(iterable))
+                values = std::get<std::shared_ptr<ListRuntimeValue>>(iterable)->elements;
+            else if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(iterable))
+                values = std::get<std::shared_ptr<TupleRuntimeValue>>(iterable)->elements;
+            else if (is_dictionary)
+                entries = std::get<std::shared_ptr<DictionnaireRuntimeValue>>(iterable)->entries;
+            else
+                throw RuntimeError("'dans' attend une liste, un tuple ou un dictionnaire", loop->line, loop->column);
+
+            if (is_dictionary && loop->second_variable.empty())
+                throw RuntimeError("un dictionnaire exige deux variables dans la boucle 'pour'", loop->line, loop->column);
+            if (!is_dictionary && !loop->second_variable.empty())
+                throw RuntimeError("deux variables sont réservées aux dictionnaires", loop->line, loop->column);
+            if (!is_dictionary)
+            {
+                for (const Value& value : values)
+                {
+                    variables[loop->variable] = value;
+                    if (auto returned = execute_block(loop->statements))
+                        return returned;
+                }
+            }
+            else
+            {
+                for (const auto& entry : entries)
+                {
+                    variables[loop->variable] = entry.first;
+                    variables[loop->second_variable] = entry.second;
+                    if (auto returned = execute_block(loop->statements))
+                        return returned;
+                }
+            }
+        }
+        return std::nullopt;
+    }
     if (const auto* return_statement = dynamic_cast<const ReturnStatement*>(&statement))
     {
         return evaluate(*return_statement->value);
