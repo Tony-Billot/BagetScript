@@ -391,6 +391,38 @@ Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpr
         throw RuntimeError("méthode 'taille' réservée aux collections", call.line, call.column);
     }
 
+    
+    if (call.name == "obtenir")
+    {
+        require_argument_count(1);
+        Value key = evaluate(*call.arguments[0]);
+
+        if (const auto* dictionary = std::get_if<std::shared_ptr<DictionnaireRuntimeValue>>(&receiver))
+        {
+            for (const auto& entry : (*dictionary)->entries)
+            {
+                if (dictionary_keys_equal(entry.first, key))
+                    return entry.second;
+            }
+            throw RuntimeError("clé de dictionnaire introuvable", call.arguments[0]->line, call.arguments[0]->column);
+        }
+
+        const std::vector<Value>* elements = nullptr;
+        if (const auto* list = std::get_if<std::shared_ptr<ListRuntimeValue>>(&receiver))
+            elements = &(*list)->elements;
+        else if (const auto* tuple = std::get_if<std::shared_ptr<TupleRuntimeValue>>(&receiver))
+            elements = &(*tuple)->elements;
+        else
+            throw RuntimeError("méthode 'obtenir' réservée aux collections", call.line, call.column);
+
+        const auto* index = std::get_if<double>(&key);
+        if (!index || std::floor(*index) != *index || *index < 0 || *index >= static_cast<double>(elements->size()))
+        {
+            throw RuntimeError("indice hors limites", call.arguments[0]->line, call.arguments[0]->column);
+        }
+        return (*elements)[static_cast<size_t>(*index)];
+    }
+
     if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(receiver))
     {
         const auto& list = std::get<std::shared_ptr<ListRuntimeValue>>(receiver);

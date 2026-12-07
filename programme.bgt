@@ -1,54 +1,15 @@
-importer graphique;
-importer aleatoire;
+liste fruits = ["pomme", "poire", "kiwi"];
+afficher(fruits.obtenir(0));
 
-fenetre f = creer_fenetre(800, 600, "Test du module graphique");
-
-couleur ciel = couleur(20, 24, 48);
-rectangle sol = rectangle(0, 520, 800, 80, couleur(40, 110, 60));
-disque soleil = disque(680, 110, 50, couleur(255, 210, 60));
-cercle halo = cercle(680, 110, 70, couleur(255, 235, 150));
-ligne rayon = ligne(560, 40, 640, 80, couleur(255, 235, 150));
-
-disque balle = disque(100, 300, 25, couleur(230, 60, 60));
-nombre vx = 5;
-nombre vy = 3;
-
-liste bulles = [];
-pour (i allant de 0 à 25) {
-    couleur teinte = couleur(entier_aleatoire(100, 255), entier_aleatoire(100, 255), entier_aleatoire(100, 255));
-    bulles.ajouter(disque(entier_aleatoire(20, 780), entier_aleatoire(20, 505), 10, teinte));
+pour (i allant de 0 à fruits.taille()) {
+    afficher(fruits.obtenir(i));
 }
 
-couleur rouge = couleur(230, 60, 60);
-couleur bleu = couleur(60, 140, 240);
+tuple point = (3, 4);
+afficher(point.obtenir(1));
 
-fonction rebondir(disque d, nombre limite) {
-    si (d.y() < 12) {
-        d.placer(entier_aleatoire(20, 780), limite);
-    }
-}
+dictionnaire notes = {"maths": 15, "français": 17};
+afficher(notes.obtenir("français"));
 
-tant que (f.rafraichir()) {
-    f.effacer(ciel);
-    f.dessiner(sol);
-    f.dessiner(halo);
-    f.dessiner(soleil);
-    f.dessiner(rayon);
-
-    pour (b dans bulles) {
-        b.deplacer(0, -1);
-        rebondir(b, 505);
-        f.dessiner(b);
-    }
-
-    balle.deplacer(vx, vy);
-    si (balle.x() > 765 ou balle.x() < 35) {
-        vx = -vx;
-        balle.colorer(bleu);
-    }
-    si (balle.y() > 485 ou balle.y() < 35) {
-        vy = -vy;
-        balle.colorer(rouge);
-    }
-    f.dessiner(balle);
-}
+liste grille = [[1, 2], [3, 4]];
+afficher(grille.obtenir(1).obtenir(0));
