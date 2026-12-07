@@ -111,7 +111,8 @@ std::unique_ptr<Statement> Parser::parse_statement()
     if (is_current(TokenType::TANT))
         return parse_while_statement();
 
-    if (is_current(TokenType::TYPE_NOMBRE) || is_current(TokenType::TYPE_TEXTE) || is_current(TokenType::TYPE_BOOLEEN) || is_current(TokenType::TYPE_LISTE) || is_current(TokenType::TYPE_DICTIONNAIRE) || is_current(TokenType::TYPE_TUPLE) || is_current(TokenType::TYPE_OBJET))    {
+    if (is_current(TokenType::TYPE_NOMBRE) || is_current(TokenType::TYPE_TEXTE) || is_current(TokenType::TYPE_BOOLEEN) || is_current(TokenType::TYPE_LISTE) || is_current(TokenType::TYPE_DICTIONNAIRE) || is_current(TokenType::TYPE_TUPLE))
+    {
         return std::make_unique<Declaration>(parse_declaration());
     }
 

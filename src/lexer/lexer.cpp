@@ -29,7 +29,6 @@ static const std::map<std::string, TokenType> keywords = {
     {"liste", TokenType::TYPE_LISTE},
     {"dictionnaire", TokenType::TYPE_DICTIONNAIRE},
     {"tuple", TokenType::TYPE_TUPLE},
-    {"objet", TokenType::TYPE_OBJET},
     {"vrai", TokenType::VRAI},
     {"faux", TokenType::FAUX},
     {"non", TokenType::NON},

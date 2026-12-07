@@ -201,16 +201,26 @@ void run_special_tests()
     const std::vector<NamedTest> tests = {
         {"lexer : mots-clefs et fin de fichier", []()
         {
-            std::vector<Token> tokens = to_tokens("nombre texte booléen vrai faux affichER + - * / ( ) { } ; si sinon identifiant");
+            std::vector<Token> tokens = to_tokens("nombre texte booléen objet vrai faux affichER + - * / ( ) { } ; si sinon identifiant");
 
-            require(tokens.size() >= 19, "nombre de tokens incorrect");
+            require(tokens.size() >= 20, "nombre de tokens incorrect");
             require(tokens[0].type == TokenType::TYPE_NOMBRE, "mot-clé nombre non reconnu");
             require(tokens[1].type == TokenType::TYPE_TEXTE, "mot-clé texte non reconnu");
             require(tokens[2].type == TokenType::TYPE_BOOLEEN, "mot-clé booléen non reconnu");
-            require(tokens[3].type == TokenType::VRAI, "mot-clé vrai non reconnu");
-            require(tokens[4].type == TokenType::FAUX, "mot-clé faux non reconnu");
-            require(tokens[5].type == TokenType::IDENTIFIANT, "affichER doit rester un identifiant");
+            require(tokens[3].type == TokenType::IDENTIFIANT, "objet ne doit plus être un mot-clé");
+            require(tokens[4].type == TokenType::VRAI, "mot-clé vrai non reconnu");
+            require(tokens[5].type == TokenType::FAUX, "mot-clé faux non reconnu");
+            require(tokens[6].type == TokenType::IDENTIFIANT, "affichER doit rester un identifiant");
             require(tokens.back().type == TokenType::FIN_DE_FICHIER, "FIN_DE_FICHIER absent");
+        }},
+        {"declaration avec type de classe", []()
+        {
+            Parser parser(to_tokens("couleur ciel = couleur(20, 24, 48);"));
+            require(parser.parse().size() == 1, "déclaration avec type de classe non reconnue");
+        }},
+        {"objet n'est plus un type générique", []()
+        {
+            require_error("objet ciel = couleur(20, 24, 48);", ExpectedError::runtime);
         }},
         {"lexer : fonction, retourner et virgule", []()
         {
