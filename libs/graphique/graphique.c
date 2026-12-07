@@ -19,6 +19,8 @@ typedef struct
 
 typedef enum { FORME_DISQUE, FORME_CERCLE, FORME_RECTANGLE, FORME_LIGNE } TypeForme;
 
+static const char* const NOMS_FORMES[] = {"disque", "cercle", "rectangle", "ligne"};
+
 typedef struct
 {
     TypeForme type;
@@ -145,7 +147,7 @@ static BgtValue bgt_creer_fenetre(const BgtValue* args, int count)
 
     fenetre->image = createFrameBuffer(largeur, hauteur);
     clearFramebuffer(&fenetre->image, (Color){255, 255, 255, 255});
-    return bgt_nouvel_objet("Fenetre", fenetre, liberer_fenetre);
+    return bgt_nouvel_objet("fenetre", fenetre, liberer_fenetre);
 }
 
 static BgtValue bgt_couleur(const BgtValue* args, int count)
@@ -158,12 +160,12 @@ static BgtValue bgt_couleur(const BgtValue* args, int count)
     if (!couleur)
         return bgt_erreur("couleur : mémoire insuffisante");
     *couleur = (Color){composante(args[0]), composante(args[1]), composante(args[2]), 255};
-    return bgt_nouvel_objet("Couleur", couleur, free);
+    return bgt_nouvel_objet("couleur", couleur, free);
 }
 
 static BgtValue nouvelle_forme(const BgtValue* args, int nombres, TypeForme type, const char* nom)
 {
-    if (!sont_des_nombres(args, 0, nombres) || !bgt_est_objet(args[nombres], "Couleur"))
+    if (!sont_des_nombres(args, 0, nombres) || !bgt_est_objet(args[nombres], "couleur"))
         return bgt_erreur(nom);
 
     Forme* forme = (Forme*)malloc(sizeof(Forme));
@@ -182,7 +184,7 @@ static BgtValue nouvelle_forme(const BgtValue* args, int nombres, TypeForme type
         forme->a -= forme->x;
         forme->b -= forme->y;
     }
-    return bgt_nouvel_objet("Forme", forme, free);
+    return bgt_nouvel_objet(NOMS_FORMES[type], forme, free);
 }
 
 static BgtValue bgt_disque(const BgtValue* args, int count)
@@ -212,16 +214,24 @@ static BgtValue bgt_ligne(const BgtValue* args, int count)
 static BgtValue fenetre_effacer(const BgtValue* args, int count)
 {
     (void)count;
-    if (!bgt_est_objet(args[1], "Couleur"))
+    if (!bgt_est_objet(args[1], "couleur"))
         return bgt_erreur("effacer attend une couleur");
     clearFramebuffer(&FENETRE(args[0])->image, COULEUR(args[1]));
     return bgt_booleen(1);
 }
 
+static int est_forme(BgtValue valeur)
+{
+    for (size_t i = 0; i < sizeof(NOMS_FORMES) / sizeof(NOMS_FORMES[0]); i++)
+        if (bgt_est_objet(valeur, NOMS_FORMES[i]))
+            return 1;
+    return 0;
+}
+
 static BgtValue fenetre_dessiner(const BgtValue* args, int count)
 {
     (void)count;
-    if (!bgt_est_objet(args[1], "Forme"))
+    if (!est_forme(args[1]))
         return bgt_erreur("dessiner attend une forme");
 
     Framebuffer* image = &FENETRE(args[0])->image;
@@ -289,7 +299,7 @@ static BgtValue forme_placer(const BgtValue* args, int count)
 static BgtValue forme_colorer(const BgtValue* args, int count)
 {
     (void)count;
-    if (!bgt_est_objet(args[1], "Couleur"))
+    if (!bgt_est_objet(args[1], "couleur"))
         return bgt_erreur("colorer attend une couleur");
     FORME(args[0])->couleur = COULEUR(args[1]);
     return bgt_booleen(1);
@@ -319,16 +329,19 @@ BGT_EXPORT int bgt_module_init(const BgtApi* api)
     api->register_function(api->ctx, "rectangle",     5, bgt_rectangle);
     api->register_function(api->ctx, "ligne",         5, bgt_ligne);
 
-    api->register_method(api->ctx, "Fenetre", "effacer",            1, fenetre_effacer);
-    api->register_method(api->ctx, "Fenetre", "dessiner",           1, fenetre_dessiner);
-    api->register_method(api->ctx, "Fenetre", "rafraichir",         0, fenetre_rafraichir);
-    api->register_method(api->ctx, "Fenetre", "attendre_fermeture", 0, fenetre_attendre_fermeture);
+    api->register_method(api->ctx, "fenetre", "effacer",            1, fenetre_effacer);
+    api->register_method(api->ctx, "fenetre", "dessiner",           1, fenetre_dessiner);
+    api->register_method(api->ctx, "fenetre", "rafraichir",         0, fenetre_rafraichir);
+    api->register_method(api->ctx, "fenetre", "attendre_fermeture", 0, fenetre_attendre_fermeture);
 
-    api->register_method(api->ctx, "Forme", "deplacer", 2, forme_deplacer);
-    api->register_method(api->ctx, "Forme", "placer",   2, forme_placer);
-    api->register_method(api->ctx, "Forme", "colorer",  1, forme_colorer);
-    api->register_method(api->ctx, "Forme", "x",        0, forme_x);
-    api->register_method(api->ctx, "Forme", "y",        0, forme_y);
+    for (size_t i = 0; i < sizeof(NOMS_FORMES) / sizeof(NOMS_FORMES[0]); i++)
+    {
+        api->register_method(api->ctx, NOMS_FORMES[i], "deplacer", 2, forme_deplacer);
+        api->register_method(api->ctx, NOMS_FORMES[i], "placer",   2, forme_placer);
+        api->register_method(api->ctx, NOMS_FORMES[i], "colorer",  1, forme_colorer);
+        api->register_method(api->ctx, NOMS_FORMES[i], "x",        0, forme_x);
+        api->register_method(api->ctx, NOMS_FORMES[i], "y",        0, forme_y);
+    }
     return 0;
 }
 

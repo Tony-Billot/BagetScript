@@ -1,26 +1,32 @@
 importer graphique;
 importer aleatoire;
 
-objet f = creer_fenetre(800, 600, "Test du module graphique");
+fenetre f = creer_fenetre(800, 600, "Test du module graphique");
 
-objet ciel = couleur(20, 24, 48);
-objet sol = rectangle(0, 520, 800, 80, couleur(40, 110, 60));
-objet soleil = disque(680, 110, 50, couleur(255, 210, 60));
-objet halo = cercle(680, 110, 70, couleur(255, 235, 150));
-objet rayon = ligne(560, 40, 640, 80, couleur(255, 235, 150));
+couleur ciel = couleur(20, 24, 48);
+rectangle sol = rectangle(0, 520, 800, 80, couleur(40, 110, 60));
+disque soleil = disque(680, 110, 50, couleur(255, 210, 60));
+cercle halo = cercle(680, 110, 70, couleur(255, 235, 150));
+ligne rayon = ligne(560, 40, 640, 80, couleur(255, 235, 150));
 
-objet balle = disque(100, 300, 25, couleur(230, 60, 60));
+disque balle = disque(100, 300, 25, couleur(230, 60, 60));
 nombre vx = 5;
 nombre vy = 3;
 
 liste bulles = [];
 pour (i allant de 0 à 25) {
-    objet teinte = couleur(entier_aleatoire(100, 255), entier_aleatoire(100, 255), entier_aleatoire(100, 255));
-    bulles.ajouter(disque(entier_aleatoire(20, 780), entier_aleatoire(20, 480), 10, teinte));
+    couleur teinte = couleur(entier_aleatoire(100, 255), entier_aleatoire(100, 255), entier_aleatoire(100, 255));
+    bulles.ajouter(disque(entier_aleatoire(20, 780), entier_aleatoire(20, 505), 10, teinte));
 }
 
-objet rouge = couleur(230, 60, 60);
-objet bleu = couleur(60, 140, 240);
+couleur rouge = couleur(230, 60, 60);
+couleur bleu = couleur(60, 140, 240);
+
+fonction rebondir(disque d, nombre limite) {
+    si (d.y() < 12) {
+        d.placer(entier_aleatoire(20, 780), limite);
+    }
+}
 
 tant que (f.rafraichir()) {
     f.effacer(ciel);
@@ -30,11 +36,8 @@ tant que (f.rafraichir()) {
     f.dessiner(rayon);
 
     pour (b dans bulles) {
-        b.deplacer(entier_aleatoire(-2, 2), entier_aleatoire(-2, 2));
-        si (b.x() < 12) { b.placer(12, b.y()); }
-        si (b.x() > 787) { b.placer(787, b.y()); }
-        si (b.y() < 12) { b.placer(b.x(), 12); }
-        si (b.y() > 505) { b.placer(b.x(), 505); }
+        b.deplacer(0, -1);
+        rebondir(b, 505);
         f.dessiner(b);
     }
 

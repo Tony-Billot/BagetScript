@@ -24,7 +24,7 @@
 #include "parser/parser.hpp"
 #include "lexer/lexer.hpp"
 
-bool is_of_type(const Interpreter::Value& value, TokenType type)
+static bool is_of_type(const Interpreter::Value& value, TokenType type, const std::string& class_name = "")
 {
     switch (type)
     {
@@ -41,7 +41,10 @@ bool is_of_type(const Interpreter::Value& value, TokenType type)
         case TokenType::TYPE_DICTIONNAIRE:
             return std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(value);
         case TokenType::TYPE_OBJET:
-            return std::holds_alternative<std::shared_ptr<NativeObject>>(value);
+        {
+            const auto* object = std::get_if<std::shared_ptr<NativeObject>>(&value);
+            return object && *object && (class_name.empty() || (*object)->classe == class_name);
+        }
         default:
             return false;
     }
@@ -578,7 +581,7 @@ void Interpreter::execute(const Declaration& declaration)
 {
     Value value = evaluate(*declaration.value);
 
-    if (!is_of_type(value, declaration.type))
+    if (!is_of_type(value, declaration.type, declaration.class_name))
     {
         throw RuntimeError("type de valeur incompatible pour la déclaration de '" + declaration.name + "'", declaration.value->line, declaration.value->column);
     }
@@ -600,6 +603,14 @@ void Interpreter::execute(const Assignment& assignment)
     }
 
     if (variable->second.index() != value.index())
+    {
+        throw RuntimeError("type de valeur incompatible pour la variable '" + assignment.name + "'", assignment.value->line, assignment.value->column);
+    }
+
+    const auto* existing_object = std::get_if<std::shared_ptr<NativeObject>>(&variable->second);
+    const auto* assigned_object = std::get_if<std::shared_ptr<NativeObject>>(&value);
+    if (existing_object && assigned_object && *existing_object && *assigned_object
+        && (*existing_object)->classe != (*assigned_object)->classe)
     {
         throw RuntimeError("type de valeur incompatible pour la variable '" + assignment.name + "'", assignment.value->line, assignment.value->column);
     }
@@ -775,7 +786,7 @@ Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& c
         Value argument = evaluate(*call.arguments[index]);
         const Parameter& parameter = function->second->parameters[index];
 
-        if (!is_of_type(argument, parameter.type))
+        if (!is_of_type(argument, parameter.type, parameter.class_name))
         {
             throw RuntimeError("type d'argument incompatible pour '" + parameter.name + "'", call.line, call.column);
         }

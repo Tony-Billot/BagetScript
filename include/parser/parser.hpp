@@ -18,6 +18,7 @@ class Parser
         Token current_token();
         bool is_current(TokenType type);
         Token consume(TokenType expected);
+        bool has_class_declaration_syntax();
         bool has_assignment_syntax();
         bool has_function_call_syntax();
 

@@ -12,6 +12,7 @@
 struct Parameter
 {
     TokenType type;
+    std::string class_name;
     std::string name;
 };
 

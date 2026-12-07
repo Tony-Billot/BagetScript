@@ -9,6 +9,7 @@
 struct Declaration : Statement
 {
     TokenType type;
+    std::string class_name;
     std::string name;
     std::unique_ptr<Expression> value;
 };

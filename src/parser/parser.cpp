@@ -53,7 +53,15 @@ Token Parser::consume(TokenType expected)
 Declaration Parser::parse_declaration()
 {
     Declaration declaration;
-    declaration.type = consume(current_token().type).type;
+    if (is_current(TokenType::IDENTIFIANT))
+    {
+        declaration.type = TokenType::TYPE_OBJET;
+        declaration.class_name = consume(TokenType::IDENTIFIANT).valeur;
+    }
+    else
+    {
+        declaration.type = consume(current_token().type).type;
+    }
     declaration.name = consume(TokenType::IDENTIFIANT).valeur;
     consume(TokenType::A_POUR_VALEUR);
     declaration.value = parse_expression();
@@ -125,6 +133,11 @@ std::unique_ptr<Statement> Parser::parse_statement()
 
     if (is_current(TokenType::IDENTIFIANT))
     {
+        if (has_class_declaration_syntax())
+        {
+            return std::make_unique<Declaration>(parse_declaration());
+        }
+
         if (has_assignment_syntax())
         {
             return std::make_unique<Assignment>(parse_assignment());
@@ -554,7 +567,14 @@ std::unique_ptr<FunctionStatement> Parser::parse_function()
         while (true)
         {
             Token parameter_type = current_token();
-            if (parameter_type.type != TokenType::TYPE_NOMBRE
+            TokenType type = parameter_type.type;
+            std::string class_name;
+            if (parameter_type.type == TokenType::IDENTIFIANT)
+            {
+                type = TokenType::TYPE_OBJET;
+                class_name = parameter_type.valeur;
+            }
+            else if (parameter_type.type != TokenType::TYPE_NOMBRE
                 && parameter_type.type != TokenType::TYPE_TEXTE
                 && parameter_type.type != TokenType::TYPE_BOOLEEN
                 && parameter_type.type != TokenType::TYPE_OBJET
@@ -567,7 +587,7 @@ std::unique_ptr<FunctionStatement> Parser::parse_function()
             consume(parameter_type.type);
 
             Token parameter_name = consume(TokenType::IDENTIFIANT);
-            function->parameters.push_back({parameter_type.type, parameter_name.valeur});
+            function->parameters.push_back({type, class_name, parameter_name.valeur});
 
             if (!is_current(TokenType::VIRGULE)) {
                 break;
@@ -670,6 +690,14 @@ bool Parser::has_function_call_syntax()
         && tokens[position].type == TokenType::IDENTIFIANT
         && (tokens[position + 1].type == TokenType::PARENTHESE_GAUCHE
             || tokens[position + 1].type == TokenType::POINT);
+}
+
+bool Parser::has_class_declaration_syntax()
+{
+    return position + 2 < static_cast<int>(tokens.size())
+        && tokens[position].type == TokenType::IDENTIFIANT
+        && tokens[position + 1].type == TokenType::IDENTIFIANT
+        && tokens[position + 2].type == TokenType::A_POUR_VALEUR;
 }
 
 bool Parser::is_current(TokenType type)
