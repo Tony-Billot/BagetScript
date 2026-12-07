@@ -1,15 +1,9 @@
-liste fruits = ["pomme", "poire", "kiwi"];
-afficher(fruits.obtenir(0));
-
-pour (i allant de 0 à fruits.taille()) {
-    afficher(fruits.obtenir(i));
+/*
+ * Programme de test pour le langage BagetScript
+ */
+si (1) {
+    afficher("ça marche non ?"); // En effet
 }
-
-tuple point = (3, 4);
-afficher(point.obtenir(1));
-
-dictionnaire notes = {"maths": 15, "français": 17};
-afficher(notes.obtenir("français"));
-
-liste grille = [[1, 2], [3, 4]];
-afficher(grille.obtenir(1).obtenir(0));
+sinon {
+    afficher("ah bah non"); // Pas du tout
+}

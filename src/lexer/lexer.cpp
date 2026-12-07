@@ -102,6 +102,31 @@ std::vector<Token> to_tokens(const std::string& source)
             advance();
         }
 
+        
+        else if (current_char == '/' && position + 1 < static_cast<int>(source.size()) && source[position + 1] == '/')
+        {
+            while (!is_end() && peek() != '\n')
+            {
+                advance();
+            }
+        }
+
+        else if (current_char == '/' && position + 1 < static_cast<int>(source.size()) && source[position + 1] == '*')
+        {
+            advance();
+            advance();
+            while (!is_end() && !(peek() == '*' && position + 1 < static_cast<int>(source.size()) && source[position + 1] == '/'))
+            {
+                advance();
+            }
+            if (is_end())
+            {
+                throw SyntaxError("commentaire '/*' non fermé", start_line, start_column);
+            }
+            advance();
+            advance();
+        }
+
         else if (current_char == '=')
         {
             advance();
