@@ -15,6 +15,18 @@
     "prefix": ["booléen", "booleen"],
     "body": ["booléen ${1:nom} = ${2:vrai};"]
   },
+  "Déclarer une liste": {
+    "prefix": "liste",
+    "body": ["liste ${1:nom} = [${2}];"]
+  },
+  "Déclarer un tuple": {
+    "prefix": "tuple",
+    "body": ["tuple ${1:nom} = (${2});"]
+  },
+  "Déclarer un dictionnaire": {
+    "prefix": "dictionnaire",
+    "body": ["dictionnaire ${1:nom} = {${2:\"clé\"}: ${3:valeur}};"]
+  },
   "Condition si": {
     "prefix": "si",
     "body": [
@@ -24,7 +36,7 @@
     ]
   },
   "Condition sinon si": {
-    "prefix": ["sinon", "sinonsi"],
+    "prefix": ["sinonsi", "sinon si"],
     "body": [
       "sinon si (${1:condition}) {",
       "\t$0",
@@ -39,10 +51,42 @@
       "}"
     ]
   },
+  "Boucle pour (intervalle)": {
+    "prefix": ["pour", "pourallant"],
+    "body": [
+      "pour (${1:i} allant de ${2:0} à ${3:10}) {",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Boucle pour (collection)": {
+    "prefix": ["pourdans", "pour dans"],
+    "body": [
+      "pour (${1:element} dans ${2:liste}) {",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Boucle pour (dictionnaire)": {
+    "prefix": ["pourcle", "pour clé valeur"],
+    "body": [
+      "pour (${1:cle}, ${2:valeur} dans ${3:dictionnaire}) {",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Boucle tant que": {
+    "prefix": ["tantque", "tant que"],
+    "body": [
+      "tant que (${1:condition}) {",
+      "\t$0",
+      "}"
+    ]
+  },
   "Fonction": {
     "prefix": "fonction",
     "body": [
-      "fonction ${1:nom}(${2}) {",
+      "fonction ${1:nom}(${2:nombre x}) {",
       "\t$0",
       "}"
     ]
@@ -50,5 +94,51 @@
   "Retourner": {
     "prefix": "retourner",
     "body": ["retourner $1;"]
+  },
+  "Importer": {
+    "prefix": "importer",
+    "body": ["importer ${1|maths,aleatoire,graphique|};"]
+  },
+  "Commentaire sur plusieurs lignes": {
+    "prefix": "/*",
+    "body": [
+      "/*",
+      " * $0",
+      " */"
+    ]
+  },
+  "Programme graphique": {
+    "prefix": ["graphique", "fenetre"],
+    "body": [
+      "importer graphique;",
+      "",
+      "fenetre ${1:f} = creer_fenetre(${2:800}, ${3:600}, \"${4:Mon programme}\");",
+      "couleur fond = couleur(${5:255}, ${6:255}, ${7:255});",
+      "",
+      "tant que ($1.rafraichir()) {",
+      "\t$1.effacer(fond);",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Couleur": {
+    "prefix": "couleur",
+    "body": ["couleur ${1:nom} = couleur(${2:255}, ${3:0}, ${4:0});"]
+  },
+  "Disque": {
+    "prefix": "disque",
+    "body": ["disque ${1:nom} = disque(${2:x}, ${3:y}, ${4:rayon}, ${5:couleur});"]
+  },
+  "Cercle": {
+    "prefix": "cercle",
+    "body": ["cercle ${1:nom} = cercle(${2:x}, ${3:y}, ${4:rayon}, ${5:couleur});"]
+  },
+  "Rectangle": {
+    "prefix": "rectangle",
+    "body": ["rectangle ${1:nom} = rectangle(${2:x}, ${3:y}, ${4:largeur}, ${5:hauteur}, ${6:couleur});"]
+  },
+  "Ligne": {
+    "prefix": "ligne",
+    "body": ["ligne ${1:nom} = ligne(${2:x1}, ${3:y1}, ${4:x2}, ${5:y2}, ${6:couleur});"]
   }
 }

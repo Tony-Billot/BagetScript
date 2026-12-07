@@ -1,8 +1,18 @@
 {
   "scopeName": "source.bagetscript",
   "patterns": [
+    { "name": "comment.line.double-slash.bagetscript", "match": "//.*$" },
+    { "name": "comment.block.bagetscript", "begin": "/\\*", "end": "\\*/" },
     { "name": "string.quoted.double.bagetscript", "begin": "\"", "end": "\"" },
     { "name": "constant.numeric.bagetscript", "match": "\\b\\d+(\\.\\d+)?\\b" },
+    {
+      "match": "\\b(importer)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": { "name": "keyword.control.import.bagetscript" },
+        "2": { "name": "entity.name.namespace.bagetscript" }
+      }
+    },
+    { "name": "keyword.control.import.bagetscript", "match": "\\bimporter\\b" },
     {
       "match": "\\b(fonction)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
       "captures": {
@@ -11,16 +21,29 @@
       }
     },
     {
-      "match": "\\b(nombre|texte|booléen)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "\\b(nombre|texte|booléen|liste|tuple|dictionnaire|objet)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
       "captures": {
         "1": { "name": "storage.type.bagetscript" },
         "2": { "name": "variable.other.definition.bagetscript" }
       }
     },
-    { "name": "keyword.control.bagetscript", "match": "\\b(si|sinon|retourner)\\b" },
+    {
+      "match": "\\b(?!(?:si|sinon|pour|allant|de|à|dans|tant|que|retourner|importer|fonction|afficher|et|ou|non|vrai|faux)\\b)([\\p{L}_][\\p{L}\\p{N}_]*)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?=[=,)])",
+      "captures": {
+        "1": { "name": "entity.name.type.class.bagetscript" },
+        "2": { "name": "variable.other.definition.bagetscript" }
+      }
+    },
+    { "name": "keyword.control.bagetscript", "match": "\\b(si|sinon|pour|allant|de|à|dans|tant|que|retourner)(?![\\p{L}\\p{N}_])" },
     { "name": "constant.language.bagetscript", "match": "\\b(vrai|faux)\\b" },
     { "name": "keyword.operator.logical.bagetscript", "match": "\\b(et|ou|non)\\b" },
     { "name": "support.function.bagetscript", "match": "\\b(afficher)\\b" },
+    {
+      "match": "(?<=\\.)([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.member.bagetscript" }
+      }
+    },
     {
       "match": "([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?=\\()",
       "captures": {
