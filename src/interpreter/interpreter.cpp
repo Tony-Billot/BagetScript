@@ -722,7 +722,7 @@ std::optional<Interpreter::Value> Interpreter::execute_block(const std::vector<s
 void Interpreter::execute(std::unique_ptr<FunctionStatement> statement)
 {
     const std::string& name = statement->name;
-    if (functions.find(name) != functions.end())
+    if (functions.find(name) != functions.end() || native_functions.find(name) != native_functions.end())
     {
         throw RuntimeError("fonction deja declaree '" + name + "'", 1, 1);
     }
@@ -732,6 +732,11 @@ void Interpreter::execute(std::unique_ptr<FunctionStatement> statement)
 
 Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& call)
 {
+    if (const auto native = native_functions.find(call.name); native != native_functions.end())
+    {
+        return call_native(native->second, call);
+    }
+
     const auto function = functions.find(call.name);
     if (function == functions.end())
     {
@@ -847,6 +852,12 @@ std::filesystem::path Interpreter::resolve_module(const ImportStatement& stateme
         {
             return fs::weakly_canonical(library);
         }
+
+        fs::path native = libs_directory / fs::u8path(statement.module + NativeLibrary::extension());
+        if (fs::is_regular_file(native))
+        {
+            return fs::weakly_canonical(native);
+        }
     }
 
     throw RuntimeError("module introuvable '" + statement.module + "'", statement.line, statement.column);
@@ -866,7 +877,90 @@ void Interpreter::execute_import(const ImportStatement& statement)
         return;
     }
 
+    if (resolved_path.extension() == NativeLibrary::extension())
+    {
+        load_native_module(resolved_path, statement);
+        return;
+    }
     run_file(resolved_path);
+}
+
+void Interpreter::register_native_function(void* context, const char* name, int arity, BgtNativeFn function)
+{
+    auto* interpreter = static_cast<Interpreter*>(context);
+    interpreter->native_functions[name] = NativeFunction{arity, function};
+}
+
+void Interpreter::load_native_module(const std::filesystem::path& path, const ImportStatement& statement)
+{
+    std::unique_ptr<NativeLibrary> library;
+    try
+    {
+        library = std::make_unique<NativeLibrary>(path);
+    }
+    catch (const std::runtime_error& error)
+    {
+        throw RuntimeError("module natif '" + statement.module + "' : " + error.what(), statement.line, statement.column);
+    }
+
+    using ModuleInit = int (*)(const BgtApi*);
+    auto init = reinterpret_cast<ModuleInit>(library->symbol("bgt_module_init"));
+    if (!init)
+    {
+        throw RuntimeError("le module natif '" + statement.module + "' n'exporte pas bgt_module_init", statement.line, statement.column);
+    }
+
+    BgtApi api{BGT_API_VERSION, this, &Interpreter::register_native_function};
+    if (init(&api) != 0)
+    {
+        throw RuntimeError("échec de l'initialisation du module natif '" + statement.module + "'", statement.line, statement.column);
+    }
+
+    loaded_files.insert(path);
+    native_libraries[path.string()] = std::move(library);
+}
+
+Interpreter::Value Interpreter::call_native(const NativeFunction& native, const FunctionCallExpression& call)
+{
+    if (static_cast<int>(call.arguments.size()) != native.arity)
+    {
+        throw RuntimeError("nombre d'arguments incorrect pour la fonction '" + call.name + "'", call.line, call.column);
+    }
+
+    std::vector<Value> values;
+    values.reserve(call.arguments.size());
+    for (const auto& argument : call.arguments)
+    {
+        values.push_back(evaluate(*argument));
+    }
+
+    std::vector<BgtValue> arguments;
+    arguments.reserve(values.size());
+    for (const Value& value : values)
+    {
+        if (const auto* number = std::get_if<double>(&value))
+            arguments.push_back(bgt_nombre(*number));
+        else if (const auto* text = std::get_if<std::string>(&value))
+            arguments.push_back(bgt_texte(text->c_str()));
+        else if (const auto* boolean = std::get_if<bool>(&value))
+            arguments.push_back(bgt_booleen(*boolean));
+        else
+            throw RuntimeError("les modules natifs n'acceptent pas encore les collections", call.line, call.column);
+    }
+
+    BgtValue result = native.function(arguments.data(), static_cast<int>(arguments.size()));
+    switch (result.type)
+    {
+        case BGT_NOMBRE:
+            return result.nombre;
+        case BGT_TEXTE:
+            return std::string(result.texte ? result.texte : "");
+        case BGT_BOOLEEN:
+            return result.booleen != 0;
+        case BGT_ERREUR:
+            throw RuntimeError(result.texte ? result.texte : "erreur dans le module natif", call.line, call.column);
+    }
+    throw RuntimeError("valeur de retour inconnue renvoyée par '" + call.name + "'", call.line, call.column);
 }
 
 std::filesystem::path Interpreter::default_libs_directory()
@@ -875,7 +969,14 @@ std::filesystem::path Interpreter::default_libs_directory()
     {
         return std::filesystem::path(from_environment);
     }
-    return std::filesystem::current_path() / "libs";
+        std::filesystem::path from_current_directory = std::filesystem::current_path() / "libs";
+    #ifdef BGT_LIBS_DIR
+        if (!std::filesystem::is_directory(from_current_directory))
+        {
+            return std::filesystem::u8path(BGT_LIBS_DIR);
+        }
+    #endif
+        return from_current_directory;
 }
 
 void Interpreter::set_libs_directory(const std::filesystem::path& directory)

@@ -7,6 +7,8 @@
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
 #include "ast/statements/import_statement.hpp"
+#include "interpreter/native_library.hpp"
+#include "bagetscript.h"
 #include <filesystem>
 #include <set>
 
@@ -58,6 +60,14 @@ class Interpreter
 
 
     private:
+        struct NativeFunction
+        {
+            int arity;
+            BgtNativeFn function;
+        };
+
+        std::unordered_map<std::string, std::unique_ptr<NativeLibrary>> native_libraries;
+        std::unordered_map<std::string, NativeFunction> native_functions;
         std::unordered_map<std::string, std::unique_ptr<FunctionStatement>> functions;
         std::filesystem::path libs_directory = default_libs_directory();
         static std::filesystem::path default_libs_directory();
@@ -68,4 +78,7 @@ class Interpreter
         Value execute_function(const FunctionCallExpression& call);
         void execute_import(const ImportStatement& statement);
         std::filesystem::path resolve_module(const ImportStatement& statement);
+        void load_native_module(const std::filesystem::path& path, const ImportStatement& statement);
+        Value call_native(const NativeFunction& native, const FunctionCallExpression& call);
+        static void register_native_function(void* context, const char* name, int arity, BgtNativeFn function);
 };

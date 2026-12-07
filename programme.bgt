@@ -1,13 +1,3 @@
-importer maths;
+importer aleatoire;
 
-liste angles = [0, 30, 45, 60, 90, 120, 135, 150, 180, 270, 360];
-pour (angle dans angles) {
-    afficher(angle);
-    afficher(sin(angle));
-    afficher(cos(angle));
-    si (angle == 90 ou angle == 270) {
-        afficher("tan indefini");
-    } sinon {
-        afficher(tan(angle));
-    }
-}
+afficher(entier_aleatoire(1, 100));
