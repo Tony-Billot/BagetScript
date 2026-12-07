@@ -23,8 +23,9 @@
 struct ListRuntimeValue;
 struct TupleRuntimeValue;
 struct DictionnaireRuntimeValue;
+struct NativeObject;
 
-using InterpreterValue = std::variant<double, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>>;
+using InterpreterValue = std::variant<double, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>, std::shared_ptr<NativeObject>>;
 
 struct ListRuntimeValue
 {
@@ -41,10 +42,28 @@ struct DictionnaireRuntimeValue
     std::vector<std::pair<InterpreterValue, InterpreterValue>> entries;
 };
 
+struct NativeObject
+{
+    std::string classe;
+    void* donnees = nullptr;
+    BgtLiberer liberer = nullptr;
+
+    NativeObject(std::string classe, void* donnees, BgtLiberer liberer)
+        : classe(std::move(classe)), donnees(donnees), liberer(liberer) {}
+    NativeObject(const NativeObject&) = delete;
+    NativeObject& operator=(const NativeObject&) = delete;
+    ~NativeObject()
+    {
+        if (liberer)
+            liberer(donnees);
+    }
+};
+
 class Interpreter
 {
     public:
         using Value = InterpreterValue;
+        ~Interpreter();
         std::vector<std::filesystem::path> files_in_progress;
         std::set<std::filesystem::path> loaded_files;
         std::unordered_map<std::string, Value> variables;
@@ -68,6 +87,7 @@ class Interpreter
 
         std::unordered_map<std::string, std::unique_ptr<NativeLibrary>> native_libraries;
         std::unordered_map<std::string, NativeFunction> native_functions;
+        std::unordered_map<std::string, NativeFunction> native_methods;
         std::unordered_map<std::string, std::unique_ptr<FunctionStatement>> functions;
         std::filesystem::path libs_directory = default_libs_directory();
         static std::filesystem::path default_libs_directory();
@@ -79,6 +99,7 @@ class Interpreter
         void execute_import(const ImportStatement& statement);
         std::filesystem::path resolve_module(const ImportStatement& statement);
         void load_native_module(const std::filesystem::path& path, const ImportStatement& statement);
-        Value call_native(const NativeFunction& native, const FunctionCallExpression& call);
+        Value call_native(const NativeFunction& native, const FunctionCallExpression& call, const Value* receiver = nullptr);
         static void register_native_function(void* context, const char* name, int arity, BgtNativeFn function);
+        static void register_native_method(void* context, const char* classe, const char* name, int arity, BgtNativeFn function);
 };

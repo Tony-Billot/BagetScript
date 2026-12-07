@@ -11,6 +11,7 @@ std::string token_type_to_string(TokenType type)
         case TokenType::TYPE_LISTE: return "type liste";
         case TokenType::TYPE_DICTIONNAIRE: return "type dictionnaire";
         case TokenType::TYPE_TUPLE: return "type tuple";
+        case TokenType::TYPE_OBJET: return "type objet";
         case TokenType::NOMBRE: return "nombre";
         case TokenType::TEXTE: return "texte";
         case TokenType::VRAI: return "vrai";

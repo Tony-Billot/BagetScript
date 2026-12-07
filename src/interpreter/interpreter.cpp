@@ -40,6 +40,8 @@ bool is_of_type(const Interpreter::Value& value, TokenType type)
             return std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(value);
         case TokenType::TYPE_DICTIONNAIRE:
             return std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(value);
+        case TokenType::TYPE_OBJET:
+            return std::holds_alternative<std::shared_ptr<NativeObject>>(value);
         default:
             return false;
     }
@@ -349,6 +351,16 @@ Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpr
         }
     };
 
+    if (const auto* object = std::get_if<std::shared_ptr<NativeObject>>(&receiver))
+    {
+        const auto method = native_methods.find((*object)->classe + "." + call.name);
+        if (method == native_methods.end())
+        {
+            throw RuntimeError("méthode inconnue '" + call.name + "' pour un objet " + (*object)->classe, call.line, call.column);
+        }
+        return call_native(method->second, call, &receiver);
+    }
+
     if (call.name == "taille")
     {
         require_argument_count(0);
@@ -554,6 +566,10 @@ static std::string format_value(const Interpreter::Value& value)
             formatted += format_value(entries[index].second);
         }
         return formatted + "}";
+    }
+    if (const auto* object = std::get_if<std::shared_ptr<NativeObject>>(&value))
+    {
+        return "<" + (*object)->classe + ">";
     }
     throw std::logic_error("type de valeur inconnu pour l'affichage");
 }
@@ -910,7 +926,7 @@ void Interpreter::load_native_module(const std::filesystem::path& path, const Im
         throw RuntimeError("le module natif '" + statement.module + "' n'exporte pas bgt_module_init", statement.line, statement.column);
     }
 
-    BgtApi api{BGT_API_VERSION, this, &Interpreter::register_native_function};
+    BgtApi api{BGT_API_VERSION, this, &Interpreter::register_native_function, &Interpreter::register_native_method};
     if (init(&api) != 0)
     {
         throw RuntimeError("échec de l'initialisation du module natif '" + statement.module + "'", statement.line, statement.column);
@@ -920,15 +936,56 @@ void Interpreter::load_native_module(const std::filesystem::path& path, const Im
     native_libraries[path.string()] = std::move(library);
 }
 
-Interpreter::Value Interpreter::call_native(const NativeFunction& native, const FunctionCallExpression& call)
+static BgtValue to_native_value(const Interpreter::Value& value, const FunctionCallExpression& call)
+{
+    if (const auto* number = std::get_if<double>(&value))
+        return bgt_nombre(*number);
+    if (const auto* text = std::get_if<std::string>(&value))
+        return bgt_texte(text->c_str());
+    if (const auto* boolean = std::get_if<bool>(&value))
+        return bgt_booleen(*boolean);
+    if (const auto* object = std::get_if<std::shared_ptr<NativeObject>>(&value))
+    {
+        BgtValue native{};
+        native.type = BGT_OBJET;
+        native.objet = (*object)->donnees;
+        native.classe = (*object)->classe.c_str();
+        return native;
+    }
+    throw RuntimeError("les modules natifs n'acceptent pas encore les collections", call.line, call.column);
+}
+
+static Interpreter::Value from_native_value(const BgtValue& result, const FunctionCallExpression& call)
+{
+    switch (result.type)
+    {
+        case BGT_NOMBRE:
+            return result.nombre;
+        case BGT_TEXTE:
+            return std::string(result.texte ? result.texte : "");
+        case BGT_BOOLEEN:
+            return result.booleen != 0;
+        case BGT_OBJET:
+            if (!result.objet || !result.classe)
+                throw RuntimeError("objet invalide renvoyé par '" + call.name + "'", call.line, call.column);
+            return std::make_shared<NativeObject>(result.classe, result.objet, result.liberer);
+        case BGT_ERREUR:
+            throw RuntimeError(result.texte ? result.texte : "erreur dans le module natif", call.line, call.column);
+    }
+    throw RuntimeError("valeur de retour inconnue renvoyée par '" + call.name + "'", call.line, call.column);
+}
+
+Interpreter::Value Interpreter::call_native(const NativeFunction& native, const FunctionCallExpression& call, const Value* receiver)
 {
     if (static_cast<int>(call.arguments.size()) != native.arity)
     {
-        throw RuntimeError("nombre d'arguments incorrect pour la fonction '" + call.name + "'", call.line, call.column);
+        throw RuntimeError("nombre d'arguments incorrect pour '" + call.name + "'", call.line, call.column);
     }
 
     std::vector<Value> values;
-    values.reserve(call.arguments.size());
+    values.reserve(call.arguments.size() + 1);
+    if (receiver)
+        values.push_back(*receiver);
     for (const auto& argument : call.arguments)
     {
         values.push_back(evaluate(*argument));
@@ -938,29 +995,21 @@ Interpreter::Value Interpreter::call_native(const NativeFunction& native, const 
     arguments.reserve(values.size());
     for (const Value& value : values)
     {
-        if (const auto* number = std::get_if<double>(&value))
-            arguments.push_back(bgt_nombre(*number));
-        else if (const auto* text = std::get_if<std::string>(&value))
-            arguments.push_back(bgt_texte(text->c_str()));
-        else if (const auto* boolean = std::get_if<bool>(&value))
-            arguments.push_back(bgt_booleen(*boolean));
-        else
-            throw RuntimeError("les modules natifs n'acceptent pas encore les collections", call.line, call.column);
+        arguments.push_back(to_native_value(value, call));
     }
 
-    BgtValue result = native.function(arguments.data(), static_cast<int>(arguments.size()));
-    switch (result.type)
-    {
-        case BGT_NOMBRE:
-            return result.nombre;
-        case BGT_TEXTE:
-            return std::string(result.texte ? result.texte : "");
-        case BGT_BOOLEEN:
-            return result.booleen != 0;
-        case BGT_ERREUR:
-            throw RuntimeError(result.texte ? result.texte : "erreur dans le module natif", call.line, call.column);
-    }
-    throw RuntimeError("valeur de retour inconnue renvoyée par '" + call.name + "'", call.line, call.column);
+    return from_native_value(native.function(arguments.data(), static_cast<int>(arguments.size())), call);
+}
+
+void Interpreter::register_native_method(void* context, const char* classe, const char* name, int arity, BgtNativeFn function)
+{
+    auto* interpreter = static_cast<Interpreter*>(context);
+    interpreter->native_methods[std::string(classe) + "." + name] = NativeFunction{arity, function};
+}
+
+Interpreter::~Interpreter()
+{
+    variables.clear();
 }
 
 std::filesystem::path Interpreter::default_libs_directory()

@@ -8,6 +8,7 @@ enum class TokenType {
     TYPE_NOMBRE, // Nombre
     TYPE_TEXTE, // Chaine de caractères
     TYPE_BOOLEEN, // Booléens
+    TYPE_OBJET,
 
     TYPE_LISTE, // Listes
     TYPE_DICTIONNAIRE, // Dictionnaires

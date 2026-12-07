@@ -1,0 +1,3 @@
+[submodule "external/AsterEngine"]
+	path = external/AsterEngine
+	url = https://github.com/tony-billot/AsterEngine
