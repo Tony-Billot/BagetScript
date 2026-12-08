@@ -806,6 +806,25 @@ void Interpreter::execute(std::unique_ptr<FunctionStatement> statement)
 
 Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& call)
 {
+
+    if (call.name == "globale")
+    {
+        if (global_names.empty())
+            throw RuntimeError("'globale' ne peut être utilisée que dans une fonction", call.line, call.column);
+
+        for (const auto& argument : call.arguments)
+        {
+            const auto* identifier = dynamic_cast<const IdentifierExpression*>(argument.get());
+            if (!identifier)
+                throw RuntimeError("'globale' attend des noms de variables", argument->line, argument->column);
+            if (variables.find(identifier->name) == variables.end())
+                throw RuntimeError("variable inconnue '" + identifier->name + "'", identifier->line, identifier->column);
+
+            global_names.back().insert(identifier->name);
+        }
+        return Value(0.0);
+    }
+
     if (const auto native = native_functions.find(call.name); native != native_functions.end())
     {
         return call_native(native->second, call);
@@ -842,8 +861,31 @@ Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& c
     }
 
     variables = std::move(scope);
+    scopes.push_back(&saved_variables);
+    global_names.emplace_back();
 
-    std::optional<Value> returned = execute_block(function->second->statements);
+    std::optional<Value> returned;
+    try
+    {
+        returned = execute_block(function->second->statements);
+    }
+    catch (...)
+    {
+        scopes.pop_back();
+        global_names.pop_back();
+        variables = saved_variables;
+        throw;
+    }
+
+    for (const std::string& name : global_names.back())
+    {
+        const Value& value = variables.at(name);
+        for (auto* saved : scopes)
+            (*saved)[name] = value;
+    }
+
+    scopes.pop_back();
+    global_names.pop_back();
     variables = saved_variables;
 
     return returned.value_or(Value(21.0));

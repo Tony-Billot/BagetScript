@@ -79,11 +79,7 @@ class Interpreter
 
 
     private:
-        struct NativeFunction
-        {
-            int arity;
-            BgtNativeFn function;
-        };
+        struct NativeFunction { int arity; BgtNativeFn function;};
 
         std::unordered_map<std::string, std::unique_ptr<NativeLibrary>> native_libraries;
         std::unordered_map<std::string, NativeFunction> native_functions;
@@ -102,4 +98,6 @@ class Interpreter
         Value call_native(const NativeFunction& native, const FunctionCallExpression& call, const Value* receiver = nullptr);
         static void register_native_function(void* context, const char* name, int arity, BgtNativeFn function);
         static void register_native_method(void* context, const char* classe, const char* name, int arity, BgtNativeFn function);
+        std::vector<std::unordered_map<std::string, Value>*> scopes;
+        std::vector<std::set<std::string>> global_names;
 };

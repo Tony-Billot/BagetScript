@@ -1,8 +1,10 @@
-nombre i = 15;
+nombre i = 0;
 booléen b = vrai;
 
 fonction calculer() {
+    globale(i);
     i = i + 1;
+    b = non b;
     afficher("Le compteur est à : " + i + " et b est : " + b + [1, (2, {3: 4})]);
 }
 
