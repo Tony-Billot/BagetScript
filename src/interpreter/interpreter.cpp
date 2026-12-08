@@ -24,6 +24,7 @@
 #include "parser/parser.hpp"
 #include "lexer/lexer.hpp"
 
+static std::string en_texte(const Interpreter::Value& value);
 static bool is_of_type(const Interpreter::Value& value, TokenType type, const std::string& class_name = "")
 {
     switch (type)
@@ -240,10 +241,17 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
         return execute_function(*call);
     }
 
+    
+
     if (const BinaryExpression* binary = dynamic_cast<const BinaryExpression*>(&expression))
     {
         Value left_value = evaluate(*binary->left);
         Value right_value = evaluate(*binary->right);
+
+            if (binary->operation == TokenType::PLUS && (std::holds_alternative<std::string>(left_value) || std::holds_alternative<std::string>(right_value)))
+            {
+                return en_texte(left_value) + en_texte(right_value);
+            }
 
         if (std::holds_alternative<double>(left_value) && std::holds_alternative<double>(right_value))
         {
@@ -607,6 +615,13 @@ static std::string format_value(const Interpreter::Value& value)
         return "<" + (*object)->classe + ">";
     }
     throw std::logic_error("type de valeur inconnu pour l'affichage");
+}
+
+static std::string en_texte(const Interpreter::Value& value)
+{
+    if (std::holds_alternative<std::string>(value))
+        return std::get<std::string>(value);
+    return format_value(value);
 }
 
 void Interpreter::execute(const Declaration& declaration)
