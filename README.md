@@ -22,12 +22,54 @@ BagetScript aims to make code more readable for French speakers by using natural
 ## 📜 Example
 
 ```bgt
-nombre a = 5;
-nombre b = 8;
+dictionnaire prix = {"baguette": 1, "croissant": 2, "pain au chocolat": 2};
+liste commande = ["baguette", "croissant", "croissant", "pain au chocolat"];
 
-afficher(a + b);
+fonction total(liste articles) {
+    nombre somme = 0;
+    pour (article dans articles) {
+        somme = somme + prix.obtenir(article);
+    }
+    retourner somme;
+}
 
-// Sortie : 13
+fonction fibonacci(nombre n) {
+    si (n < 2) {
+        retourner n;
+    }
+    retourner fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+afficher("Articles : " + commande.taille());
+afficher("Total : " + total(commande) + " €");
+
+si (total(commande) > 5) {
+    afficher("Un croissant offert !");
+} sinon {
+    afficher("Merci, à bientôt !");
+}
+
+pour (i allant de 0 à 8) {
+    afficher("fibonacci(" + i + ") = " + fibonacci(i));
+}
+
+nombre fournees = 3;
+tant que (fournees > 0) {
+    afficher("Fournée en cours... encore " + fournees);
+    fournees = fournees - 1;
+}
+
+
+Articles : 4
+Total : 7 €
+Un croissant offert !
+fibonacci(0) = 0
+fibonacci(1) = 1
+...
+fibonacci(7) = 13
+Fournée en cours... encore 3
+Fournée en cours... encore 2
+Fournée en cours... encore 1
 ```
 
 ## 🧩 VS Code extension
@@ -36,7 +78,7 @@ A VS Code extension is included in the `vscode-extension` folder. It recognizes 
 ### Installation
 
 1. Download or clone this repository.
-2. Copy the `vscode-extension` folder into your VS Code extensions folder, and rename it `bagetscript`:
+2. Copy the `bagetscript-vscode-extension` folder into your VS Code extensions folder, and rename it `bagetscript`:
    - **Windows:** `C:\Users\<your name>\.vscode\extensions\`
    - **macOS / Linux:** `~/.vscode/extensions/`
 3. Restart VS Code.
