@@ -139,14 +139,9 @@ fonction cos(nombre x) {
 
 fonction tan(nombre x) {
     x = reduire_angle(x);
-    si (x == 0 ou x == 180) {
-        retourner 0;
-    }
-    si (x == 45 ou x == -135) {
-        retourner 1;
-    }
-    si (x == -45 ou x == 135) {
-        retourner -1;
+    si (x == 90 ou x == -90) {
+        afficher("Erreur : tangente non définie pour " + x);
+        retourner "ERROR";
     }
     retourner sin(x) / cos(x);
 }

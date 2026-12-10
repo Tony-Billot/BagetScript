@@ -1,13 +1,6 @@
-nombre i = 0;
-booléen b = vrai;
+importer maths;
 
-fonction calculer() {
-    globale(i);
-    i = i + 1;
-    b = non b;
-    afficher("Le compteur est à : " + i + " et b est : " + b + [1, (2, {3: 4})]);
+pour(i allant de 0 à 361) {
+    afficher("tan(" + i + ") = " + tan(i));
 }
 
-calculer();
-calculer();
-calculer();

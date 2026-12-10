@@ -30,7 +30,7 @@ static bool is_of_type(const Interpreter::Value& value, TokenType type, const st
     switch (type)
     {
         case TokenType::TYPE_NOMBRE:
-            return std::holds_alternative<double>(value);
+            return std::holds_alternative<Fraction>(value);
         case TokenType::TYPE_TEXTE:
             return std::holds_alternative<std::string>(value);
         case TokenType::TYPE_BOOLEEN:
@@ -58,7 +58,7 @@ static bool is_true(const Interpreter::Value& value)
 
 static bool is_valid_dictionary_key(const Interpreter::Value& value)
 {
-    if (std::holds_alternative<double>(value) || std::holds_alternative<std::string>(value) || std::holds_alternative<bool>(value))
+    if (std::holds_alternative<Fraction>(value) || std::holds_alternative<std::string>(value) || std::holds_alternative<bool>(value))
     {
         return true;
     }
@@ -79,8 +79,8 @@ static bool dictionary_keys_equal(const Interpreter::Value& left, const Interpre
     if (left.index() != right.index())
         return false;
 
-    if (std::holds_alternative<double>(left))
-        return std::get<double>(left) == std::get<double>(right);
+    if (std::holds_alternative<Fraction>(left))
+        return std::get<Fraction>(left) == std::get<Fraction>(right);
     if (std::holds_alternative<std::string>(left))
         return std::get<std::string>(left) == std::get<std::string>(right);
     if (std::holds_alternative<bool>(left))
@@ -202,9 +202,9 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
                 std::reverse(text.begin(), text.end());
                 return text;
             }
-            if (std::holds_alternative<double>(value))
+            if (std::holds_alternative<Fraction>(value))
             {
-                return -std::get<double>(value);
+                return -std::get<Fraction>(value);
             }
             throw RuntimeError("l'opérateur '-' attend un nombre ou un texte", unary->line, unary->column);
         }
@@ -253,10 +253,10 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
                 return en_texte(left_value) + en_texte(right_value);
             }
 
-        if (std::holds_alternative<double>(left_value) && std::holds_alternative<double>(right_value))
+        if (std::holds_alternative<Fraction>(left_value) && std::holds_alternative<Fraction>(right_value))
         {
-            double left_number = std::get<double>(left_value);
-            double right_number = std::get<double>(right_value);
+            Fraction left_number = std::get<Fraction>(left_value);
+            Fraction right_number = std::get<Fraction>(right_value);
 
             switch (binary->operation)
             {
@@ -267,9 +267,9 @@ Interpreter::Value Interpreter::evaluate(const Expression& expression)
                 case TokenType::FOIS:
                     return left_number * right_number;
                 case TokenType::DIVISE:
-                    if (right_number == 0)
+                    if (right_number == Fraction(0))
                     {
-                        return Value(12.0);
+                        return Value(Fraction(12));
                     }
                     return left_number / right_number;
                 case TokenType::EST_EGAL_A:
@@ -380,21 +380,21 @@ Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpr
             const auto& list = std::get<std::shared_ptr<ListRuntimeValue>>(receiver);
             if (!list)
                 throw RuntimeError("liste invalide", call.line, call.column);
-            return static_cast<double>(list->elements.size());
+            return Fraction(static_cast<double>(list->elements.size()));
         }
         if (std::holds_alternative<std::shared_ptr<TupleRuntimeValue>>(receiver))
         {
             const auto& tuple = std::get<std::shared_ptr<TupleRuntimeValue>>(receiver);
             if (!tuple)
                 throw RuntimeError("tuple invalide", call.line, call.column);
-            return static_cast<double>(tuple->elements.size());
+            return Fraction(static_cast<double>(tuple->elements.size()));
         }
         if (std::holds_alternative<std::shared_ptr<DictionnaireRuntimeValue>>(receiver))
         {
             const auto& dictionary = std::get<std::shared_ptr<DictionnaireRuntimeValue>>(receiver);
             if (!dictionary)
                 throw RuntimeError("dictionnaire invalide", call.line, call.column);
-            return static_cast<double>(dictionary->entries.size());
+            return Fraction(static_cast<double>(dictionary->entries.size()));
         }
         throw RuntimeError("méthode 'taille' réservée aux collections", call.line, call.column);
     }
@@ -423,12 +423,12 @@ Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpr
         else
             throw RuntimeError("méthode 'obtenir' réservée aux collections", call.line, call.column);
 
-        const auto* index = std::get_if<double>(&key);
-        if (!index || std::floor(*index) != *index || *index < 0 || *index >= static_cast<double>(elements->size()))
+        const auto* index = std::get_if<Fraction>(&key);
+        if (!index || index->den != 1 || index->num < 0 || index->num >= static_cast<long long>(elements->size()))
         {
             throw RuntimeError("indice hors limites", call.arguments[0]->line, call.arguments[0]->column);
         }
-        return (*elements)[static_cast<size_t>(*index)];
+        return (*elements)[static_cast<size_t>(index->num)];
     }
 
     if (std::holds_alternative<std::shared_ptr<ListRuntimeValue>>(receiver))
@@ -448,21 +448,18 @@ Interpreter::Value Interpreter::execute_collection_method(const FunctionCallExpr
         {
             require_argument_count(call.name == "retirer" ? 1 : 2);
             Value index_value = evaluate(*call.arguments[0]);
-            if (!std::holds_alternative<double>(index_value))
+            if (!std::holds_alternative<Fraction>(index_value))
             {
                 throw RuntimeError("l'indice doit être un nombre entier", call.line, call.column);
             }
 
-            double numeric_index = std::get<double>(index_value);
-            if (!std::isfinite(numeric_index)
-                || std::floor(numeric_index) != numeric_index
-                || numeric_index < 0
-                || numeric_index >= static_cast<double>(list->elements.size()))
+            Fraction numeric_index = std::get<Fraction>(index_value);
+            if (numeric_index.den != 1 || numeric_index.num < 0 || numeric_index.num >= static_cast<long long>(list->elements.size()))
             {
                 throw RuntimeError("indice de liste hors limites", call.line, call.column);
             }
 
-            size_t index = static_cast<size_t>(numeric_index);
+            size_t index = static_cast<size_t>(numeric_index.num);
             if (call.name == "retirer")
             {
                 list->elements.erase(list->elements.begin() + index);
@@ -549,11 +546,16 @@ static std::string format_number(double value)
     return std::string(buffer, result.ptr);
 }
 
+static std::string format_number(Fraction value)
+{
+    return format_number(static_cast<double>(value));
+}
+
 static std::string format_value(const Interpreter::Value& value)
 {
-    if (std::holds_alternative<double>(value))
+    if (std::holds_alternative<Fraction>(value))
     {
-        return format_number(std::get<double>(value));
+        return format_number(std::get<Fraction>(value));
     }
     if (std::holds_alternative<std::string>(value))
     {
@@ -712,15 +714,16 @@ std::optional<Interpreter::Value> Interpreter::execute_statement(const Statement
         {
             Value start_value = evaluate(*loop->start);
             Value end_value = evaluate(*loop->end);
-            if (!std::holds_alternative<double>(start_value) || !std::holds_alternative<double>(end_value))
+            if (!std::holds_alternative<Fraction>(start_value) || !std::holds_alternative<Fraction>(end_value))
                 throw RuntimeError("les bornes de 'allant de' doivent être des nombres entiers", loop->line, loop->column);
-            double start = std::get<double>(start_value);
-            double end = std::get<double>(end_value);
-            if (!std::isfinite(start) || !std::isfinite(end) || std::floor(start) != start || std::floor(end) != end)
+            Fraction start = std::get<Fraction>(start_value);
+            Fraction end = std::get<Fraction>(end_value);
+            if (start.den != 1 || end.den != 1)
                 throw RuntimeError("les bornes de 'allant de' doivent être des nombres entiers", loop->line, loop->column);
-            for (double value = start; value < end; value += 1.0)
+            for (Fraction value = start; value < end; value = value + Fraction(1))
             {
-                if (value + 1.0 == value)
+                Fraction next = value + Fraction(1);
+                if (next == value)
                     throw RuntimeError("plage trop grande pour être parcourue", loop->line, loop->column);
                 variables[loop->variable] = value;
                 if (auto returned = execute_block(loop->statements))
@@ -822,7 +825,7 @@ Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& c
 
             global_names.back().insert(identifier->name);
         }
-        return Value(0.0);
+        return Value(Fraction(0));
     }
 
     if (const auto native = native_functions.find(call.name); native != native_functions.end())
@@ -888,16 +891,16 @@ Interpreter::Value Interpreter::execute_function(const FunctionCallExpression& c
     global_names.pop_back();
     variables = saved_variables;
 
-    return returned.value_or(Value(21.0));
+    return returned.value_or(Value(Fraction(21)));
 }
 
 void Interpreter::execute(const PrintStatement& statement)
 {
     Value value = evaluate(*statement.expression);
 
-    if (std::holds_alternative<double>(value))
+    if (std::holds_alternative<Fraction>(value))
     {
-        std::cout << format_number(std::get<double>(value)) << '\n';
+        std::cout << format_number(std::get<Fraction>(value)) << '\n';
     }
     else if (std::holds_alternative<std::string>(value))
     {
@@ -1038,7 +1041,7 @@ void Interpreter::load_native_module(const std::filesystem::path& path, const Im
 
 static BgtValue to_native_value(const Interpreter::Value& value, const FunctionCallExpression& call)
 {
-    if (const auto* number = std::get_if<double>(&value))
+    if (const auto* number = std::get_if<Fraction>(&value))
         return bgt_nombre(*number);
     if (const auto* text = std::get_if<std::string>(&value))
         return bgt_texte(text->c_str());
@@ -1060,7 +1063,7 @@ static Interpreter::Value from_native_value(const BgtValue& result, const Functi
     switch (result.type)
     {
         case BGT_NOMBRE:
-            return result.nombre;
+            return Fraction(result.nombre);
         case BGT_TEXTE:
             return std::string(result.texte ? result.texte : "");
         case BGT_BOOLEEN:

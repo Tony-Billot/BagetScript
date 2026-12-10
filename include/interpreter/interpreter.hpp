@@ -11,6 +11,7 @@
 #include "bagetscript.h"
 #include <filesystem>
 #include <set>
+#include "common/fraction.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -25,7 +26,7 @@ struct TupleRuntimeValue;
 struct DictionnaireRuntimeValue;
 struct NativeObject;
 
-using InterpreterValue = std::variant<double, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>, std::shared_ptr<NativeObject>>;
+using InterpreterValue = std::variant<Fraction, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>, std::shared_ptr<NativeObject>>;
 
 struct ListRuntimeValue
 {
@@ -48,8 +49,7 @@ struct NativeObject
     void* donnees = nullptr;
     BgtLiberer liberer = nullptr;
 
-    NativeObject(std::string classe, void* donnees, BgtLiberer liberer)
-        : classe(std::move(classe)), donnees(donnees), liberer(liberer) {}
+    NativeObject(std::string classe, void* donnees, BgtLiberer liberer) : classe(std::move(classe)), donnees(donnees), liberer(liberer) {}
     NativeObject(const NativeObject&) = delete;
     NativeObject& operator=(const NativeObject&) = delete;
     ~NativeObject()
