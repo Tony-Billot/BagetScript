@@ -1072,6 +1072,41 @@ static Interpreter::Value from_native_value(const BgtValue& result, const Functi
             if (!result.objet || !result.classe)
                 throw RuntimeError("objet invalide renvoyé par '" + call.name + "'", call.line, call.column);
             return std::make_shared<NativeObject>(result.classe, result.objet, result.liberer);
+        case BGT_LISTE:
+        case BGT_TUPLE:
+        case BGT_DICTIONNAIRE:
+        {
+            const int nombre_valeurs = result.type == BGT_DICTIONNAIRE ? result.taille * 2 : result.taille;
+            if (result.taille < 0 || (result.taille > 0 && !result.elements))
+                throw RuntimeError("collection invalide renvoyée par '" + call.name + "'", call.line, call.column);
+
+            struct LibererElements
+            {
+                const BgtValue& collection;
+                ~LibererElements() { if (collection.liberer) collection.liberer(const_cast<BgtValue*>(collection.elements)); }
+            } liberer_elements{result};
+
+            std::vector<Interpreter::Value> valeurs;
+            for (int i = 0; i < nombre_valeurs; i++)
+                valeurs.push_back(from_native_value(result.elements[i], call));
+
+            if (result.type == BGT_LISTE)
+            {
+                auto list = std::make_shared<ListRuntimeValue>();
+                list->elements = std::move(valeurs);
+                return list;
+            }
+            if (result.type == BGT_TUPLE)
+            {
+                auto tuple = std::make_shared<TupleRuntimeValue>();
+                tuple->elements = std::move(valeurs);
+                return tuple;
+            }
+            auto dictionnaire = std::make_shared<DictionnaireRuntimeValue>();
+            for (int i = 0; i < result.taille; i++)
+                dictionnaire->entries.emplace_back(std::move(valeurs[2 * i]), std::move(valeurs[2 * i + 1]));
+            return dictionnaire;
+        }
         case BGT_ERREUR:
             throw RuntimeError(result.texte ? result.texte : "erreur dans le module natif", call.line, call.column);
     }
