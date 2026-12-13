@@ -1,0 +1,154 @@
+importer graphique;
+importer clavier;
+
+// Test du clavier avec une fenêtre :
+//  - Z Q S D déplacent la balle
+//  - C change la couleur de la balle
+//  - en bas, un clavier AZERTY complet. Les lettres changent de couleur :
+//      gris clair = relâchée
+//      vert       = vient d'être appuyée
+//      bleu       = maintenue
+//      rouge      = vient d'être relâchée
+//    Les autres touches (chiffres, Maj, Espace...) sont dessinées en sombre :
+//    la bibliothèque clavier ne les suit pas encore.
+fonction afficher_clavier() {
+    fenetre f = creer_fenetre(696, 430, "Test du clavier");
+
+    couleur fond   = couleur(30, 30, 40);
+    couleur sombre = couleur(50, 50, 60);
+    couleur gris   = couleur(100, 100, 110);
+    couleur vert   = couleur(80, 200, 120);
+    couleur bleu   = couleur(70, 140, 230);
+    couleur rouge  = couleur(230, 80, 80);
+
+    liste couleurs_balle = [couleur(255, 200, 60), couleur(240, 90, 160), couleur(90, 220, 230), couleur(255, 255, 255)];
+    nombre indice_couleur = 0;
+
+    disque balle = disque(348, 90, 20, couleurs_balle.obtenir(0));
+    nombre vitesse = 5;
+
+    // ---------- Dessin du clavier ----------
+    // Une touche normale fait 40 pixels, avec 4 pixels d'écart (donc 44 entre deux touches).
+    // Le clavier commence en x = 20 et en y = 190. Chaque rangée fait 44 pixels de haut.
+
+    nombre x0 = 20;
+    nombre y0 = 190;
+
+    // Touches qui ne changent pas de couleur
+    liste decor = [];
+
+    // Rangée 0 : ² 1 2 3 4 5 6 7 8 9 0 ) =   puis Retour arrière
+    pour (i allant de 0 à 13) {
+        decor.ajouter(rectangle(x0 + i * 44, y0, 40, 40, sombre));
+    }
+    decor.ajouter(rectangle(x0 + 572, y0, 84, 40, sombre));
+
+    // Rangée 1 : Tab, (lettres A à P), ^ $, haut de la touche Entrée
+    decor.ajouter(rectangle(x0, y0 + 44, 62, 40, sombre));
+    decor.ajouter(rectangle(x0 + 506, y0 + 44, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 550, y0 + 44, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 594, y0 + 44, 62, 40, sombre));
+
+    // Rangée 2 : Verr. Maj, (lettres Q à M), ù *, bas de la touche Entrée
+    decor.ajouter(rectangle(x0, y0 + 88, 73, 40, sombre));
+    decor.ajouter(rectangle(x0 + 517, y0 + 88, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 561, y0 + 88, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 605, y0 + 84, 51, 44, sombre));
+
+    // Rangée 3 : Maj, <, (lettres W à N), , ; : !, Maj
+    decor.ajouter(rectangle(x0, y0 + 132, 51, 40, sombre));
+    decor.ajouter(rectangle(x0 + 55, y0 + 132, 40, 40, sombre));
+    pour (i allant de 0 à 4) {
+        decor.ajouter(rectangle(x0 + 363 + i * 44, y0 + 132, 40, 40, sombre));
+    }
+    decor.ajouter(rectangle(x0 + 539, y0 + 132, 117, 40, sombre));
+
+    // Rangée 4 : Ctrl, Windows, Alt, Espace, Alt Gr, Menu, Ctrl
+    decor.ajouter(rectangle(x0, y0 + 176, 62, 40, sombre));
+    decor.ajouter(rectangle(x0 + 66, y0 + 176, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 110, y0 + 176, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 154, y0 + 176, 348, 40, sombre));
+    decor.ajouter(rectangle(x0 + 506, y0 + 176, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 550, y0 + 176, 40, 40, sombre));
+    decor.ajouter(rectangle(x0 + 594, y0 + 176, 62, 40, sombre));
+
+    // Les lettres : toutes_les_touches() les donne dans l'ordre A, B, C... Z.
+    // Pour chaque lettre (dans cet ordre), on note sa rangée de lettres
+    // (0 = A Z E R..., 1 = Q S D F..., 2 = W X C V...) et sa colonne dans cette rangée.
+    //                 A  B  C  D  E  F  G  H  I  J  K  L  M  N  O  P  Q  R  S  T  U  V  W  X  Y  Z
+    liste lignes   = [0, 2, 2, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 2, 0, 0, 1, 0, 1, 0, 0, 2, 2, 2, 0, 0];
+    liste colonnes = [0, 4, 2, 2, 2, 3, 4, 5, 7, 6, 7, 8, 9, 5, 8, 9, 0, 3, 1, 4, 6, 3, 0, 1, 5, 1];
+
+    // Où commence chaque rangée de lettres (après Tab, Verr. Maj, ou Maj et <)
+    liste debuts = [66, 77, 99];
+
+    tuple touches = toutes_les_touches();
+    liste cases = [];
+    pour (i allant de 0 à touches.taille()) {
+        nombre ligne = lignes.obtenir(i);
+        nombre colonne = colonnes.obtenir(i);
+        nombre x = x0 + debuts.obtenir(ligne) + colonne * 44;
+        nombre y = y0 + (ligne + 1) * 44;
+        cases.ajouter(rectangle(x, y, 40, 40, gris));
+    }
+
+    // ---------- Boucle principale ----------
+    // rafraichir() renvoie faux quand on ferme la fenêtre
+    tant que (f.rafraichir()) {
+        nombre dx = 0;
+        nombre dy = 0;
+
+        pour (i allant de 0 à touches.taille()) {
+            touche t = touches.obtenir(i);
+            nombre e = t.etat();      // un seul appel à etat() par touche et par tour
+            texte nom = t.nom();
+            rectangle case_touche = cases.obtenir(i);
+
+            // Couleur de la case selon l'état
+            si (e == 0) {
+                case_touche.colorer(gris);
+            } sinon si (e == 1) {
+                case_touche.colorer(vert);
+            } sinon si (e == 2) {
+                case_touche.colorer(bleu);
+            } sinon {
+                case_touche.colorer(rouge);
+            }
+
+            // Déplacement tant que la touche est enfoncée (états 1 et 2)
+            si (e == 1 ou e == 2) {
+                si (nom == "Z") { dy = dy - vitesse; }
+                si (nom == "S") { dy = dy + vitesse; }
+                si (nom == "Q") { dx = dx - vitesse; }
+                si (nom == "D") { dx = dx + vitesse; }
+            }
+
+            // Changement de couleur une seule fois par appui
+            si (e == 1 et nom == "C") {
+                indice_couleur = indice_couleur + 1;
+                si (indice_couleur == couleurs_balle.taille()) {
+                    indice_couleur = 0;
+                }
+                balle.colorer(couleurs_balle.obtenir(indice_couleur));
+            }
+        }
+
+        balle.deplacer(dx, dy);
+
+        // La balle reste dans la zone au-dessus du clavier
+        si (balle.x() < 20)  { balle.placer(20,  balle.y()); }
+        si (balle.x() > 676) { balle.placer(676, balle.y()); }
+        si (balle.y() < 20)  { balle.placer(balle.x(), 20);  }
+        si (balle.y() > 166) { balle.placer(balle.x(), 166); }
+
+        f.effacer(fond);
+        f.dessiner(balle);
+        pour (c dans decor) {
+            f.dessiner(c);
+        }
+        pour (c dans cases) {
+            f.dessiner(c);
+        }
+    }
+
+}

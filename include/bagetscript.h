@@ -55,9 +55,6 @@ typedef struct
 static inline BgtValue bgt_nombre(double n)        { BgtValue v = {BGT_NOMBRE, n, 0, 0, 0, 0, 0};  return v; }
 static inline BgtValue bgt_texte(const char* t)    { BgtValue v = {BGT_TEXTE, 0, t, 0, 0, 0, 0};   return v; }
 static inline BgtValue bgt_booleen(int b)          { BgtValue v = {BGT_BOOLEEN, 0, 0, b, 0, 0, 0}; return v; }
-static inline BgtValue bgt_nombre(double n)        { BgtValue v = {BGT_NOMBRE, n, 0, 0, 0, 0, 0, 0, 0};  return v; }
-static inline BgtValue bgt_texte(const char* t)    { BgtValue v = {BGT_TEXTE, 0, t, 0, 0, 0, 0, 0, 0};   return v; }
-static inline BgtValue bgt_booleen(int b)          { BgtValue v = {BGT_BOOLEEN, 0, 0, b, 0, 0, 0, 0, 0}; return v; }
 static inline BgtValue bgt_erreur(const char* msg) { BgtValue v = {BGT_ERREUR, 0, msg, 0, 0, 0, 0, 0, 0}; return v; }
 
 static inline BgtValue bgt_nouvel_objet(const char* classe, void* donnees, BgtLiberer liberer)

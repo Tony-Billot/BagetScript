@@ -1,6 +1,3 @@
-importer maths;
+importer debug;
 
-pour(i allant de 0 à 361) {
-    afficher("tan(" + i + ") = " + tan(i));
-}
-
+afficher_clavier();
