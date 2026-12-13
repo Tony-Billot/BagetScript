@@ -1,3 +1,0 @@
-importer debug;
-
-afficher_clavier();

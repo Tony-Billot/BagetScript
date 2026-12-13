@@ -1,0 +1,140 @@
+importer graphique;
+importer clavier;
+importer aleatoire;
+
+fenetre f = creer_fenetre(400, 400, "Jeu du serpent");
+
+// Initialisation du terrain
+tuple taille_terrain = (20, 20);
+nombre taille_case = 20;
+nombre largeur = taille_terrain.obtenir(0);
+nombre hauteur = taille_terrain.obtenir(1);
+
+// Couleurs réutilisables
+couleur fond = couleur(25, 30, 25);
+couleur vert_tete = couleur(120, 230, 120);
+couleur vert_corps = couleur(60, 170, 70);
+couleur rouge = couleur(230, 60, 60);
+couleur rouge_perdu = couleur(150, 40, 40);
+
+// Vérifie si le serpent est sur la case donnée
+fonction est_sur_serpent(liste corps, nombre x, nombre y) {
+    pour (morceau dans corps) {
+        si (morceau.obtenir(0) == x et morceau.obtenir(1) == y) {
+            retourner vrai;
+        }
+    }
+    retourner faux;
+}
+
+// Position initiale du serpent
+liste serpent = [(8, 10), (9, 10), (10, 10)];
+
+// Direction actuelle (dx, dy) et direction demandée par le joueur
+nombre dx = 1;
+nombre dy = 0;
+nombre prochain_dx = 1;
+nombre prochain_dy = 0;
+
+// Une pomme
+nombre pomme_x = entier_aleatoire(0, largeur - 1);
+nombre pomme_y = entier_aleatoire(0, hauteur - 1);
+tant que (est_sur_serpent(serpent, pomme_x, pomme_y)) {
+    pomme_x = entier_aleatoire(0, largeur - 1);
+    pomme_y = entier_aleatoire(0, hauteur - 1);
+}
+
+nombre score = 0;
+nombre compteur = 0;
+booléen jeu_en_cours = vrai;
+booléen perdu = faux;
+
+tant que (jeu_en_cours) {
+    si (non (f.rafraichir())) {
+        jeu_en_cours = faux;
+    }
+
+    // Vérifie les touches appuyées pour changer la direction du serpent
+    tuple entrees = touches_appuyees();
+    pour (i allant de 0 à entrees.taille()) {
+        texte nom_touche = entrees.obtenir(i).nom();
+        si (nom_touche == "Z" et non (dy == 1)) {
+            prochain_dx = 0;
+            prochain_dy = -1;
+        } sinon si (nom_touche == "S" et non (dy == -1)) {
+            prochain_dx = 0;
+            prochain_dy = 1;
+        } sinon si (nom_touche == "Q" et non (dx == 1)) {
+            prochain_dx = -1;
+            prochain_dy = 0;
+        } sinon si (nom_touche == "D" et non (dx == -1)) {
+            prochain_dx = 1;
+            prochain_dy = 0;
+        }
+    }
+    compteur = compteur + 1;
+    si (compteur == 6 et jeu_en_cours) {
+        compteur = 0;
+        dx = prochain_dx;
+        dy = prochain_dy;
+
+        tuple tete = serpent.obtenir(serpent.taille() - 1);
+        nombre nouveau_x = tete.obtenir(0) + dx;
+        nombre nouveau_y = tete.obtenir(1) + dy;
+        booléen mange = nouveau_x == pomme_x et nouveau_y == pomme_y;
+
+        si (non mange) {
+            serpent.retirer(0);
+        }
+
+        // Vérifie si le serpent a perdu
+        si (nouveau_x < 0 ou nouveau_x > largeur - 1 ou nouveau_y < 0 ou nouveau_y > hauteur - 1) {
+            perdu = vrai;
+        } sinon si (est_sur_serpent(serpent, nouveau_x, nouveau_y)) {
+            perdu = vrai;
+        }
+
+        si (perdu) {
+            jeu_en_cours = faux;
+        } 
+        
+        sinon {
+            serpent.ajouter((nouveau_x, nouveau_y));
+
+            si (mange) {
+                score = score + 1;
+                // Nouvelle pomme sur une case libre
+                pomme_x = entier_aleatoire(0, largeur - 1);
+                pomme_y = entier_aleatoire(0, hauteur - 1);
+                tant que (est_sur_serpent(serpent, pomme_x, pomme_y)) {
+                    pomme_x = entier_aleatoire(0, largeur - 1);
+                    pomme_y = entier_aleatoire(0, hauteur - 1);
+                }
+            }
+        }
+    }
+
+    // Dessin de la carte, de la pomme et du serpent
+    f.effacer(fond);
+
+    nombre rayon = taille_case / 2;
+    f.dessiner(disque(pomme_x * taille_case + rayon, pomme_y * taille_case + rayon, rayon - 2, rouge));
+
+    pour (i allant de 0 à serpent.taille()) {
+        tuple morceau = serpent.obtenir(i);
+        couleur c = vert_corps;
+        si (i == serpent.taille() - 1) {
+            c = vert_tete;
+        }
+        si (perdu) {
+            c = rouge_perdu;
+        }
+        f.dessiner(rectangle(morceau.obtenir(0) * taille_case + 1, morceau.obtenir(1) * taille_case + 1, taille_case - 2, taille_case - 2, c));
+    }
+}
+
+si (perdu) {
+    afficher("Perdu ! Score : " + score);
+    f.rafraichir();
+    f.attendre_fermeture();
+}
