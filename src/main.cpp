@@ -1,7 +1,8 @@
 #include "repl/repl.hpp"
 #include "common/exceptions.hpp"
 #include <iostream>
-#include <fstream>
+#include <filesystem>
+#include <string>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -18,35 +19,24 @@ int main(int argc, char* argv[])
     if (argc > 1)
     {
         bool debug = argc > 2 && std::string(argv[2]) == "--debug";
-        std::ifstream file(argv[1]);
-        std::string extension = argv[1];
-        if (extension.find_last_of('.') != std::string::npos)
-        {
-            extension = extension.substr(extension.find_last_of('.'));
-        }
-        else
-        {
-            extension = "";
-        }   
-
-        if (extension != ".bgt")
+        if (std::filesystem::path(argv[1]).extension() != ".bgt")
         {
             std::cerr << "Le fichier doit être un fichier bagetscript (.bgt).\n";
             return 1;
         }
 
-        if (!file.is_open()) 
-        {
-            std::cerr << "Impossible d'ouvrir le fichier : " << argv[1] << '\n';
-            return 1;
-        }
-        
         try
         {
             repl.run(argv[1], debug);
         }
         catch (const BagetScriptError& error)
         {
+            const std::string open_error = "impossible d'ouvrir '" + std::filesystem::weakly_canonical(argv[1]).string() + "'";
+            if (error.what() == open_error)
+            {
+                std::cerr << "Impossible d'ouvrir le fichier : " << argv[1] << '\n';
+                return 1;
+            }
             std::cerr << argv[1] << ':' << error.line << ':' << error.column << ": erreur : " << error.what() << '\n';
             return 1;
         }

@@ -6,5 +6,7 @@
 
 struct PrintStatement : Statement
 {
+    PrintStatement() : Statement(StatementKind::Print) {}
+
     std::unique_ptr<Expression> expression;
 };

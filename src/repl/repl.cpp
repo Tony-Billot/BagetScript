@@ -1,5 +1,4 @@
 #include "repl/repl.hpp"
-#include "parser/parser.hpp"
 #include "interpreter/interpreter.hpp"
 #include "common/exceptions.hpp"
 #include "lexer/lexer.hpp"
@@ -12,13 +11,7 @@
 
 void REPL::execute(const std::string& source, Interpreter& interpreter)
 {
-    std::vector<Token> tokens = to_tokens(source);
-    Parser parser(tokens);
-
-    for (auto& statement : parser.parse())
-    {
-        interpreter.execute(std::move(statement));
-    }
+    interpreter.run_source(source);
 }
 
 void REPL::run()
@@ -56,6 +49,8 @@ void REPL::run(const std::filesystem::path& file, bool debug)
         if (debug)
         {
             std::ifstream stream(file);
+            if (!stream.is_open())
+                throw RuntimeError("impossible d'ouvrir '" + std::filesystem::weakly_canonical(file).string() + "'", 1, 1);
             std::string source((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
             print_tokens(to_tokens(source));
             return;

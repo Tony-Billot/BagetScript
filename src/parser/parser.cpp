@@ -7,6 +7,7 @@
 #include "ast/expressions/list_expression.hpp"
 #include "ast/expressions/tuple_expression.hpp"
 #include "common/exceptions.hpp"
+#include <algorithm>
 #include <memory>
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/unary_expression.hpp"
@@ -273,74 +274,45 @@ std::unique_ptr<Expression> Parser::parse_expression()
     return parse_logical_or();
 }
 
-std::unique_ptr<Expression> Parser::parse_logical_or()
+std::unique_ptr<Expression> Parser::parse_binary_level(
+    std::initializer_list<TokenType> operators,
+    std::unique_ptr<Expression> (Parser::*next)())
 {
-    auto result = parse_logical_and();
-
-    while (is_current(TokenType::OU))
+    auto result = (this->*next)();
+    while (std::find(operators.begin(), operators.end(), current_token().type) != operators.end())
     {
-        Token operator_token = consume(TokenType::OU);
-        auto right_side = parse_logical_and();
+        Token operator_token = consume(current_token().type);
+        auto right_side = (this->*next)();
         result = operate(std::move(result), operator_token, std::move(right_side));
     }
-
     return result;
+}
+
+std::unique_ptr<Expression> Parser::parse_logical_or()
+{
+    return parse_binary_level({TokenType::OU}, &Parser::parse_logical_and);
 }
 
 std::unique_ptr<Expression> Parser::parse_logical_and()
 {
-    auto result = parse_equality();
-
-    while (is_current(TokenType::ET))
-    {
-        Token operator_token = consume(TokenType::ET);
-        auto right_side = parse_equality();
-        result = operate(std::move(result), operator_token, std::move(right_side));
-    }
-
-    return result;
+    return parse_binary_level({TokenType::ET}, &Parser::parse_equality);
 }
 
 std::unique_ptr<Expression> Parser::parse_equality()
 {
-    auto result = parse_addition();
-
-    while (is_current(TokenType::EST_EGAL_A)|| is_current(TokenType::EST_INFERIEUR_A) || is_current(TokenType::EST_SUPERIEUR_A))
-    {
-        Token operator_token = consume(current_token().type);
-        auto right_side = parse_addition();
-        result = operate(std::move(result), operator_token, std::move(right_side));
-    }
-
-    return result;
+    return parse_binary_level(
+        {TokenType::EST_EGAL_A, TokenType::EST_INFERIEUR_A, TokenType::EST_SUPERIEUR_A},
+        &Parser::parse_addition);
 }
 
 std::unique_ptr<Expression> Parser::parse_addition()
 {
-    auto result = parse_multiplication();
-
-    while (is_current(TokenType::PLUS) || is_current(TokenType::MOINS))
-    {
-        Token operator_token = consume(current_token().type);
-        auto right_side = parse_multiplication();
-        result = operate(std::move(result), operator_token, std::move(right_side));
-    }
-
-    return result;
+    return parse_binary_level({TokenType::PLUS, TokenType::MOINS}, &Parser::parse_multiplication);
 }
 
 std::unique_ptr<Expression> Parser::parse_multiplication()
 {
-    auto result = parse_unary();
-
-    while (is_current(TokenType::FOIS) || is_current(TokenType::DIVISE))
-    {
-        Token operator_token = consume(current_token().type);
-        auto right_side = parse_unary();
-        result = operate(std::move(result), operator_token, std::move(right_side));
-    }
-
-    return result;
+    return parse_binary_level({TokenType::FOIS, TokenType::DIVISE}, &Parser::parse_unary);
 }
 
 std::unique_ptr<Expression> Parser::parse_value()
@@ -634,13 +606,13 @@ std::unique_ptr<FunctionCallExpression> Parser::parse_function_call_expression()
 std::unique_ptr<FunctionCallExpression> Parser::parse_function_call()
 {
     auto expression = parse_expression();
-    auto* function_call = dynamic_cast<FunctionCallExpression*>(expression.get());
-    if (!function_call)
+    if (expression->kind != ExpressionKind::FunctionCall)
     {
         Token token = current_token();
         throw SyntaxError("appel de fonction ou méthode attendu", token.line, token.column);
     }
 
+    auto* function_call = static_cast<FunctionCallExpression*>(expression.get());
     expression.release();
     std::unique_ptr<FunctionCallExpression> call(function_call);
     consume(TokenType::POINT_VIRGULE);

@@ -5,5 +5,7 @@
 
 struct TextExpression : Expression
 {
+    TextExpression() : Expression(ExpressionKind::Text) {}
+
     std::string value;
 };

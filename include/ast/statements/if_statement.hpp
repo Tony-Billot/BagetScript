@@ -13,6 +13,8 @@ struct ElseIfBranch
 
 struct IfStatement : Statement
 {
+    IfStatement() : Statement(StatementKind::If) {}
+
     std::unique_ptr<Expression> condition;
     std::vector<std::unique_ptr<Statement>> statements;
     std::vector<ElseIfBranch> else_if_branches;

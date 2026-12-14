@@ -8,6 +8,8 @@
 
 struct FunctionCallExpression : Expression
 {
+    FunctionCallExpression() : Expression(ExpressionKind::FunctionCall) {}
+
     std::string name;
     std::vector<std::unique_ptr<Expression>> arguments;
     std::unique_ptr<Expression> receiver;

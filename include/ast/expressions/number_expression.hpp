@@ -5,5 +5,7 @@
 
 struct NumberExpression : Expression
 {
+    NumberExpression() : Expression(ExpressionKind::Number) {}
+
     Fraction value;
 };

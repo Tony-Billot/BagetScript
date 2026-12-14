@@ -8,6 +8,8 @@
 
 struct ForStatement : Statement
 {
+    ForStatement() : Statement(StatementKind::For) {}
+
     int line = 1;
     int column = 1;
     bool is_range = false;
@@ -21,6 +23,8 @@ struct ForStatement : Statement
 
 struct WhileStatement : Statement
 {
+    WhileStatement() : Statement(StatementKind::While) {}
+
     int line = 1;
     int column = 1;
     std::unique_ptr<Expression> condition;

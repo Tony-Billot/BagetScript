@@ -4,5 +4,7 @@
 
 struct BooleanExpression : Expression
 {
+    BooleanExpression() : Expression(ExpressionKind::Boolean) {}
+
     bool value;
 };

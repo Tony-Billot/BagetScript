@@ -5,6 +5,8 @@
 
 struct ImportStatement : Statement
 {
+    ImportStatement() : Statement(StatementKind::Import) {}
+
     std::string module;
     bool is_path = false;
     int line = 0;

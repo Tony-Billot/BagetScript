@@ -6,5 +6,7 @@
 
 struct ListExpression : Expression
 {
+    ListExpression() : Expression(ExpressionKind::List) {}
+
     std::vector<std::unique_ptr<Expression>> elements;
 };

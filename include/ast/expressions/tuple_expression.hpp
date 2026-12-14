@@ -6,5 +6,7 @@
 
 struct TupleExpression : Expression
 {
+    TupleExpression() : Expression(ExpressionKind::Tuple) {}
+
     std::vector<std::unique_ptr<Expression>> elements;
 };

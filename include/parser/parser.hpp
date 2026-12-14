@@ -7,6 +7,7 @@
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
 #include "ast/statements/import_statement.hpp"
+#include <initializer_list>
 #include <vector>
 
 class Parser
@@ -36,6 +37,7 @@ class Parser
         std::vector<std::unique_ptr<Statement>> parse_block();
 
         std::unique_ptr<Expression> parse_expression();
+        std::unique_ptr<Expression> parse_binary_level(std::initializer_list<TokenType> operators, std::unique_ptr<Expression> (Parser::*next)());
         std::unique_ptr<Expression> parse_logical_or();
         std::unique_ptr<Expression> parse_logical_and();
         std::unique_ptr<Expression> parse_equality();

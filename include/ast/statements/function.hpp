@@ -18,6 +18,8 @@ struct Parameter
 
 struct FunctionStatement : Statement
 {
+    FunctionStatement() : Statement(StatementKind::Function) {}
+
     std::string name;
     std::vector<Parameter> parameters;
     std::vector<std::unique_ptr<Statement>> statements;
@@ -25,10 +27,14 @@ struct FunctionStatement : Statement
 
 struct ReturnStatement : Statement
 {
+    ReturnStatement() : Statement(StatementKind::Return) {}
+
     std::unique_ptr<Expression> value;
 };
 
 struct FunctionCallStatement : Statement
 {
+    FunctionCallStatement() : Statement(StatementKind::FunctionCall) {}
+
     std::unique_ptr<FunctionCallExpression> call;
 };

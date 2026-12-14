@@ -5,5 +5,7 @@
 
 struct IdentifierExpression : Expression
 {
+    IdentifierExpression() : Expression(ExpressionKind::Identifier) {}
+
     std::string name;
 };

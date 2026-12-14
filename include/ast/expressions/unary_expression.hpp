@@ -6,6 +6,8 @@
 
 struct UnaryExpression : Expression
 {
+    UnaryExpression() : Expression(ExpressionKind::Unary) {}
+
     TokenType operation;
     std::unique_ptr<Expression> value;
 };

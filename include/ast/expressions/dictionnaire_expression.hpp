@@ -7,5 +7,7 @@
 
 struct DictionnaireExpression : Expression
 {
+    DictionnaireExpression() : Expression(ExpressionKind::Dictionnaire) {}
+
     std::vector<std::pair<std::unique_ptr<Expression>, std::unique_ptr<Expression>>> entries;
 };

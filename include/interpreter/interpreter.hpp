@@ -4,6 +4,7 @@
 #include "ast/statements/print_statement.hpp"
 #include "ast/statements/assignment.hpp"
 #include "ast/statements/if_statement.hpp"
+#include "ast/statements/loop_statement.hpp"
 #include "ast/statements/function.hpp"
 #include "ast/expressions/function_call_expression.hpp"
 #include "ast/statements/import_statement.hpp"
@@ -25,6 +26,15 @@ struct ListRuntimeValue;
 struct TupleRuntimeValue;
 struct DictionnaireRuntimeValue;
 struct NativeObject;
+struct NumberExpression;
+struct TextExpression;
+struct BooleanExpression;
+struct ListExpression;
+struct TupleExpression;
+struct DictionnaireExpression;
+struct UnaryExpression;
+struct BinaryExpression;
+struct IdentifierExpression;
 
 using InterpreterValue = std::variant<Fraction, std::string, bool, std::shared_ptr<ListRuntimeValue>, std::shared_ptr<TupleRuntimeValue>, std::shared_ptr<DictionnaireRuntimeValue>, std::shared_ptr<NativeObject>>;
 
@@ -74,6 +84,7 @@ class Interpreter
         void execute(const Assignment& assignment);
         void execute(std::unique_ptr<FunctionStatement> statement);
         
+        void run_source(const std::string& source);
         void run_file(const std::filesystem::path& file);
         void set_libs_directory(const std::filesystem::path& directory);
 
@@ -88,8 +99,28 @@ class Interpreter
         std::filesystem::path libs_directory = default_libs_directory();
         static std::filesystem::path default_libs_directory();
         Value evaluate(const Expression& expression);
+        Value evaluate_number(const NumberExpression& number);
+        Value evaluate_text(const TextExpression& text);
+        Value evaluate_boolean(const BooleanExpression& boolean);
+        std::vector<Value> evaluate_elements(const std::vector<std::unique_ptr<Expression>>& elements);
+        Value evaluate_list(const ListExpression& list);
+        Value evaluate_tuple(const TupleExpression& tuple);
+        Value evaluate_dictionary(const DictionnaireExpression& dictionary);
+        Value evaluate_unary(const UnaryExpression& unary);
+        Value evaluate_binary(const BinaryExpression& binary);
+        Value evaluate_binary_number(const BinaryExpression& binary, const Value& left, const Value& right);
+        Value evaluate_binary_text(const BinaryExpression& binary, const Value& left, const Value& right);
+        Value evaluate_binary_boolean(const BinaryExpression& binary, const Value& left, const Value& right);
+        Value evaluate_binary_list(const BinaryExpression& binary, const Value& left, const Value& right);
+        Value evaluate_identifier(const IdentifierExpression& identifier);
+        Value evaluate_function_call(const FunctionCallExpression& call);
         Value execute_collection_method(const FunctionCallExpression& call, Value receiver);
         std::optional<Value> execute_statement(const Statement& statement);
+        std::optional<Value> execute_if(const IfStatement& conditional);
+        std::optional<Value> execute_while(const WhileStatement& loop);
+        std::optional<Value> execute_for(const ForStatement& loop);
+        std::optional<Value> execute_return(const ReturnStatement& statement);
+        std::optional<Value> execute_function_call(const FunctionCallStatement& statement);
         std::optional<Value> execute_block(const std::vector<std::unique_ptr<Statement>>& statements);
         Value execute_function(const FunctionCallExpression& call);
         void execute_import(const ImportStatement& statement);

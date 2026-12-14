@@ -6,6 +6,8 @@
 
 struct BinaryExpression : Expression
 {
+    BinaryExpression() : Expression(ExpressionKind::Binary) {}
+
     std::unique_ptr<Expression> left;
     TokenType operation;
     std::unique_ptr<Expression> right;

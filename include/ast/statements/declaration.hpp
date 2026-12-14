@@ -8,6 +8,8 @@
 
 struct Declaration : Statement
 {
+    Declaration() : Statement(StatementKind::Declaration) {}
+
     TokenType type;
     std::string class_name;
     std::string name;
